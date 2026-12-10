@@ -274,7 +274,14 @@ def create_payment(
     response_model_by_alias=True,
 )
 def get_user_profile(user_id: uuid.UUID, db: Session = Depends(get_db)):
-    user = db.get(models.User, user_id)
-    if user is None:
+    profile = db.execute(
+        select(
+            models.User.id,
+            models.User.first_name,
+            models.User.last_name,
+            models.User.created_at,
+        ).where(models.User.id == user_id)
+    ).one_or_none()
+    if profile is None:
         raise ApiProblem(404, "Utilisateur introuvable", "Aucun utilisateur ne correspond a cet identifiant.")
-    return user
+    return schemas.UserProfile.model_validate(profile)

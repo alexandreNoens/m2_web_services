@@ -170,3 +170,16 @@ Alternatives ecartees:
 - Une cle generee par le serveur, car elle ne protegerait pas le premier appel contre la perte de sa reponse et le rejeu par le client.
 - Renvoyer une erreur lors d'un rejeu identique, car le client devrait alors deviner si le paiement a reellement ete effectue.
 - Un cache en memoire, car son contenu serait perdu au redemarrage et ne serait pas partage entre plusieurs instances de l'API.
+
+## Etape 5
+
+### Champs du profil public
+
+- La table `users` contient `email`, `phone` et `password_hash` pour les besoins internes, mais aucun de ces champs ne fait partie du profil public.
+- La route de profil renvoie uniquement `id`, `firstName`, `lastName` et `createdAt` au moyen du schema dedie `UserProfile`.
+- La requete SQL selectionne explicitement ces quatre colonnes. Une colonne ajoutee plus tard a la table ne sera donc ni chargee ni exposee automatiquement.
+- Les routes de commandes renvoient uniquement la reference `userId`, jamais un objet utilisateur complet.
+
+Alternatives ecartees:
+- Serialiser directement le modele ORM `User`, car une evolution de la serialisation pourrait exposer une nouvelle colonne par accident.
+- Charger toutes les colonnes puis supprimer les champs sensibles du dictionnaire, car une liste d'exclusion doit etre maintenue a chaque ajout de donnee privee.

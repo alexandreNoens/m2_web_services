@@ -132,3 +132,23 @@
 - L'implementation metier existante couvrait deja les criteres de l'etape; il ne fallait pas la remplacer par une nouvelle abstraction inutile.
 - Une cle fixe aurait fait dependre les demonstrations suivantes de l'etat de la base. Les scripts generent donc une nouvelle paire de cles a chaque execution de `make`.
 - Comparer seulement les identifiants ne prouvait pas que les reponses etaient identiques. Le controle utilise aussi `cmp` sur les corps JSON complets.
+
+## Etape 5 - Profil sans fuite
+
+**Ce qu'on a demande a l'IA :**
+> Implementer l'etape 5 et produire une validation dans `preuves/` identique aux
+> etapes precedentes, en prouvant les champs presents en base et leur absence de
+> toutes les reponses publiques.
+
+**Ce qu'elle a bien fait :**
+
+- Elle a verifie que la table contient bien un e-mail, un telephone et un mot de passe hache.
+- Elle a conserve un schema public avec une liste explicite de quatre champs autorises.
+- Elle a limite la requete SQL de profil a ces quatre colonnes au lieu de charger l'utilisateur complet.
+- Elle a ajoute un controle rejouable qui compare les colonnes et un enregistrement en base avec la reponse HTTP.
+- Elle a verifie qu'une commande expose uniquement `userId` et jamais un objet utilisateur ni ses donnees sensibles.
+
+**Ce qu'on a du corriger, et pourquoi :**
+
+- Le schema de reponse FastAPI filtrait deja les champs sensibles, mais la route chargeait toutes les colonnes du modele ORM. La selection explicite reduit les donnees manipulees et garantit qu'une future colonne ne sortira pas automatiquement.
+- Une preuve portant uniquement sur le profil ne couvrait pas la consigne concernant les autres routes. Le controle inspecte donc aussi une commande.
