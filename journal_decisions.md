@@ -183,3 +183,20 @@ Alternatives ecartees:
 Alternatives ecartees:
 - Serialiser directement le modele ORM `User`, car une evolution de la serialisation pourrait exposer une nouvelle colonne par accident.
 - Charger toutes les colonnes puis supprimer les champs sensibles du dictionnaire, car une liste d'exclusion doit etre maintenue a chaque ajout de donnee privee.
+
+## Etape 6
+
+### Regles de limitation du trafic
+
+- Les requetes sont comptees par adresse IP, car l'API ne possede pas encore d'authentification, d'utilisateur connecte ni de cle d'API.
+- Chaque adresse peut effectuer 100 requetes sur une fenetre glissante de 60 secondes. Cette limite laisse une marge importante a l'usage normal des cinq routes tout en freinant une boucle accidentelle.
+- La 101e requete est refusee avec `429 application/problem+json`. Le header `Retry-After` et le detail de la reponse indiquent le nombre de secondes a attendre.
+- Le controle est un middleware execute avant le routage, la resolution de `Depends(get_db)` et toute requete SQL. Une requete refusee retourne donc immediatement sans ouvrir de session ni toucher PostgreSQL.
+- Chaque adresse possede son propre compteur : un client qui a atteint sa limite ne bloque pas les autres clients.
+
+Le compteur en memoire est adapte a l'instance unique utilisee pour cet exercice. Si l'API tourne sur trois serveurs, chaque processus aurait sinon un compteur different et un client pourrait depasser la limite en changeant d'instance. Il faudrait alors stocker le compteur dans Redis, partage par les trois serveurs, et appliquer la fenetre glissante avec une operation atomique pour eviter les courses entre instances.
+
+Alternatives ecartees:
+- Compter par utilisateur ou cle d'API, car aucune authentification n'existe encore.
+- Effectuer le controle dans chaque route, car cela dupliquerait le code et risquerait de laisser certaines routes sans protection.
+- Effectuer le controle apres l'acces a la base, car les requetes refusees consommeraient inutilement des connexions et du temps SQL.

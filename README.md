@@ -127,6 +127,17 @@ La seconde commande affiche cote a cote les champs et un utilisateur en base,
 le profil public et une commande. La procedure est documentee dans
 [`preuves/etape_5`](preuves/etape_5/README.md).
 
+La limitation du trafic de l'etape 6 se verifie avec :
+
+```bash
+make -C preuves/etape_6 check
+make -C preuves/etape_6 rate-limit
+```
+
+La boucle envoie 200 requetes depuis une meme adresse, compte les statuts `200`
+et `429`, affiche `Retry-After`, puis verifie qu'une autre adresse reste admise.
+La procedure est documentee dans [`preuves/etape_6`](preuves/etape_6/README.md).
+
 ## Arret
 
 Arreter le serveur Uvicorn avec `Ctrl+C`, puis PostgreSQL avec :
