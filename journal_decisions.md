@@ -231,3 +231,21 @@ Alternatives ecartees:
 - Six tests limites aux codes HTTP, car ils resteraient verts si un total, un secret ou un second paiement etait incorrect.
 - Des mocks ou SQLite, car ils ne prouveraient ni la contrainte d'unicite PostgreSQL ni les vrais effets persistants.
 - Reprendre tous les scripts `curl` comme tests, car une suite pytest fournit des assertions lisibles, un rapport unique et un echec localise.
+
+## Etape 9
+
+### Position courante et limite par livreur
+
+- La position courante est la ressource `/v1/couriers/{courierId}/location`. `PUT` la cree ou la remplace et `GET` permet au client de la lire.
+- Une seule ligne est conservee par livreur dans `courier_locations`, avec `courier_id` comme cle primaire. Garder tout l'historique toutes les cinq secondes augmenterait rapidement le volume sans etre necessaire au suivi en temps reel demande.
+- La latitude et la longitude sont validees par Pydantic et par des contraintes PostgreSQL. L'horodatage `updatedAt` est produit par le serveur au format RFC 3339.
+- Chaque livreur peut envoyer 30 positions sur une fenetre glissante de 60 secondes. L'usage normal de 12 positions par minute conserve ainsi une marge, tandis qu'une rafale de 50 positions produit 20 refus `429`.
+- Le compteur est indexe par `courierId` et controle avant la premiere lecture SQL de la route. Un livreur limite n'utilise donc pas le quota des autres livreurs.
+- Une reponse `429 application/problem+json` fournit `Retry-After`, `X-RateLimit-Limit` et `X-RateLimit-Remaining`.
+
+Le compteur dedie vit en memoire comme le limiteur general de l'etape 6. Avec plusieurs instances de l'API, il devrait etre deplace dans Redis et mis a jour atomiquement afin que tous les serveurs partagent le meme quota par livreur.
+
+Alternatives ecartees:
+- `POST` pour ajouter chaque point, car le besoin demande la position actuelle et non un historique de positions.
+- Une limite par adresse IP, car plusieurs livreurs peuvent partager une meme connexion mobile ou un meme relais reseau.
+- Une limite de 12 positions par minute exactement, car elle ne laisserait aucune marge aux rejeux et aux variations de cadence.

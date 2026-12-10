@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint
+from sqlalchemy import Boolean, CheckConstraint, DateTime, Float, ForeignKey, Index, Integer, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -48,6 +48,28 @@ class PromoCode(Base):
     code: Mapped[str] = mapped_column(String(64), primary_key=True)
     discount_percent: Mapped[int] = mapped_column(Integer)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
+
+
+class Courier(Base):
+    __tablename__ = "couriers"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(150))
+
+
+class CourierLocation(Base):
+    __tablename__ = "courier_locations"
+    __table_args__ = (
+        CheckConstraint("latitude BETWEEN -90 AND 90"),
+        CheckConstraint("longitude BETWEEN -180 AND 180"),
+    )
+
+    courier_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("couriers.id", ondelete="CASCADE"), primary_key=True
+    )
+    latitude: Mapped[float] = mapped_column(Float)
+    longitude: Mapped[float] = mapped_column(Float)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class Order(Base):

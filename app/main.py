@@ -9,7 +9,7 @@ import uuid
 from collections import deque
 from datetime import datetime, timezone
 
-from fastapi import Depends, FastAPI, Header, Query, Request
+from fastapi import Depends, FastAPI, Header, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy import select, tuple_
@@ -27,19 +27,38 @@ DEFAULT_ORDER_PAGE_SIZE = 20
 MAX_ORDER_PAGE_SIZE = 100
 RATE_LIMIT_REQUESTS = 100
 RATE_LIMIT_WINDOW_SECONDS = 60
+COURIER_LOCATION_RATE_LIMIT_REQUESTS = 30
+COURIER_LOCATION_RATE_LIMIT_WINDOW_SECONDS = 60
 rate_limit_buckets: dict[str, deque[float]] = {}
 rate_limit_lock = threading.Lock()
+courier_location_rate_limit_buckets: dict[uuid.UUID, deque[float]] = {}
+courier_location_rate_limit_lock = threading.Lock()
 
 
 class ApiProblem(Exception):
-    def __init__(self, status: int, title: str, detail: str, problem_type: str | None = None):
+    def __init__(
+        self,
+        status: int,
+        title: str,
+        detail: str,
+        problem_type: str | None = None,
+        headers: dict[str, str] | None = None,
+    ):
         self.status = status
         self.title = title
         self.detail = detail
         self.problem_type = problem_type
+        self.headers = headers or {}
 
 
-def problem_response(request: Request, status: int, title: str, detail: str, problem_type: str | None = None):
+def problem_response(
+    request: Request,
+    status: int,
+    title: str,
+    detail: str,
+    problem_type: str | None = None,
+    headers: dict[str, str] | None = None,
+):
     body = schemas.Problem(
         type=problem_type or "about:blank",
         title=title,
@@ -51,6 +70,7 @@ def problem_response(request: Request, status: int, title: str, detail: str, pro
         status_code=status,
         content=body.model_dump(mode="json", by_alias=True),
         media_type="application/problem+json",
+        headers=headers,
     )
 
 
@@ -85,14 +105,16 @@ async def rate_limit(request: Request, call_next):
         remaining = RATE_LIMIT_REQUESTS - len(bucket)
 
     response = await call_next(request)
-    response.headers["X-RateLimit-Limit"] = str(RATE_LIMIT_REQUESTS)
-    response.headers["X-RateLimit-Remaining"] = str(remaining)
+    response.headers.setdefault("X-RateLimit-Limit", str(RATE_LIMIT_REQUESTS))
+    response.headers.setdefault("X-RateLimit-Remaining", str(remaining))
     return response
 
 
 @app.exception_handler(ApiProblem)
 async def api_problem_handler(request: Request, exc: ApiProblem):
-    return problem_response(request, exc.status, exc.title, exc.detail, exc.problem_type)
+    return problem_response(
+        request, exc.status, exc.title, exc.detail, exc.problem_type, exc.headers
+    )
 
 
 @app.exception_handler(RequestValidationError)
@@ -148,6 +170,37 @@ def decode_cursor(cursor: str) -> tuple[datetime, uuid.UUID]:
         return datetime.fromisoformat(data["createdAt"]), uuid.UUID(data["id"])
     except (ValueError, KeyError, TypeError, json.JSONDecodeError):
         raise ApiProblem(422, "Curseur invalide", "Le curseur de pagination est invalide.")
+
+
+def check_courier_location_rate_limit(courier_id: uuid.UUID) -> int:
+    now = time.monotonic()
+    window_start = now - COURIER_LOCATION_RATE_LIMIT_WINDOW_SECONDS
+
+    with courier_location_rate_limit_lock:
+        bucket = courier_location_rate_limit_buckets.setdefault(courier_id, deque())
+        while bucket and bucket[0] <= window_start:
+            bucket.popleft()
+
+        if len(bucket) >= COURIER_LOCATION_RATE_LIMIT_REQUESTS:
+            retry_after = max(
+                1,
+                math.ceil(
+                    bucket[0] + COURIER_LOCATION_RATE_LIMIT_WINDOW_SECONDS - now
+                ),
+            )
+            raise ApiProblem(
+                429,
+                "Trop de positions",
+                f"Limite de {COURIER_LOCATION_RATE_LIMIT_REQUESTS} positions par livreur et par minute depassee. Reessayez dans {retry_after} secondes.",
+                headers={
+                    "Retry-After": str(retry_after),
+                    "X-RateLimit-Limit": str(COURIER_LOCATION_RATE_LIMIT_REQUESTS),
+                    "X-RateLimit-Remaining": "0",
+                },
+            )
+
+        bucket.append(now)
+        return COURIER_LOCATION_RATE_LIMIT_REQUESTS - len(bucket)
 
 
 @app.get("/v1/orders", response_model=schemas.OrderListResponse, response_model_by_alias=True)
@@ -340,3 +393,48 @@ def get_user_profile(user_id: uuid.UUID, db: Session = Depends(get_db)):
     if profile is None:
         raise ApiProblem(404, "Utilisateur introuvable", "Aucun utilisateur ne correspond a cet identifiant.")
     return schemas.UserProfile.model_validate(profile)
+
+
+@app.put(
+    "/v1/couriers/{courier_id}/location",
+    response_model=schemas.CourierLocation,
+    response_model_by_alias=True,
+)
+def update_courier_location(
+    courier_id: uuid.UUID,
+    request: schemas.UpdateCourierLocationRequest,
+    response: Response,
+    db: Session = Depends(get_db),
+):
+    remaining = check_courier_location_rate_limit(courier_id)
+    response.headers["X-RateLimit-Limit"] = str(COURIER_LOCATION_RATE_LIMIT_REQUESTS)
+    response.headers["X-RateLimit-Remaining"] = str(remaining)
+
+    if db.get(models.Courier, courier_id) is None:
+        raise ApiProblem(404, "Livreur introuvable", "Aucun livreur ne correspond a cet identifiant.")
+
+    location = db.get(models.CourierLocation, courier_id)
+    if location is None:
+        location = models.CourierLocation(courier_id=courier_id)
+        db.add(location)
+    location.latitude = request.latitude
+    location.longitude = request.longitude
+    location.updated_at = datetime.now(timezone.utc)
+    db.commit()
+    return location
+
+
+@app.get(
+    "/v1/couriers/{courier_id}/location",
+    response_model=schemas.CourierLocation,
+    response_model_by_alias=True,
+)
+def get_courier_location(courier_id: uuid.UUID, db: Session = Depends(get_db)):
+    location = db.get(models.CourierLocation, courier_id)
+    if location is None:
+        raise ApiProblem(
+            404,
+            "Position introuvable",
+            "Aucune position n'est disponible pour ce livreur.",
+        )
+    return location

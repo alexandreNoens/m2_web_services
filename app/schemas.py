@@ -74,3 +74,13 @@ class UserProfile(ApiModel):
     first_name: str = Field(alias="firstName")
     last_name: str = Field(alias="lastName")
     created_at: datetime = Field(alias="createdAt")
+
+
+class UpdateCourierLocationRequest(ApiModel):
+    latitude: float = Field(ge=-90, le=90)
+    longitude: float = Field(ge=-180, le=180)
+
+
+class CourierLocation(UpdateCourierLocationRequest):
+    courier_id: uuid.UUID = Field(alias="courierId")
+    updated_at: datetime = Field(alias="updatedAt")
