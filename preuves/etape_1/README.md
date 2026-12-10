@@ -1,9 +1,9 @@
-# Preuves - Etape 1
+# Preuves - Étape 1
 
 Ce dossier contient les preuves des cinq routes de l'API Miamzy ainsi qu'un
 `Makefile` permettant de rejouer facilement chaque appel.
 
-## Verification avec Make
+## Vérification avec Make
 
 Depuis ce dossier :
 
@@ -17,7 +17,7 @@ make pay-order
 make get-profile
 ```
 
-## Identifiants de demonstration
+## Identifiants de démonstration
 
 ```text
 Restaurant ouvert : abedf6ef-f9d1-5e09-a215-9b8530374385
@@ -89,9 +89,9 @@ content-type: application/json
 }
 ```
 
-### Creer une commande
+### Créer une commande
 
-![Creer une commande](creer_une_commande.png)
+![Créer une commande](creer_une_commande.png)
 
 ```http
 HTTP/1.1 201 Created
@@ -136,8 +136,8 @@ content-type: application/json
 }
 ```
 
-Relancer `make pay-order` avec la meme cle renvoie le meme paiement sans en
-creer un second. Rejouer le seed remet la commande dans l'etat
+Relancer `make pay-order` avec la même clé renvoie le même paiement sans en
+créer un second. Rejouer le seed remet la commande dans l'état
 `pending_payment`.
 
 ### Consulter un profil

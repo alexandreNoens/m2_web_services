@@ -51,7 +51,7 @@ C'est un GET alors que c'est un DELETE
 **★★★ · 12 min**  
 *Une billetterie de cinéma*
 
-Deux personnes réservent la même place au même moment. Voici ce que reçoit la seconde. Son appli affiche « Réservation confirmée ».
+Deux personnes réservent la même placé au même moment. Voici ce que reçoit la seconde. Son appli affiche « Réservation confirmée ».
 
 ```http
 POST /v1/bookings
@@ -160,7 +160,7 @@ L'API ne renvoie que 20 produits, si l'utilisateur veut voir le reste, il doit c
 **★★★ · 12 min**  
 *Une cagnotte en ligne*
 
-Léa donne 20 € pour le pot de départ d'un collègue, depuis le train. Le réseau coupe au moment où elle valide. L'appli réessaie automatiquement. Son relevé affiche trois débits de 20 €.
+Léa donne 20 € pour le pot de départ d'un collègue, depuis le train. Le réseau coupe au moment où elle validé. L'appli réessaie automatiquement. Son relevé affiche trois débits de 20 €.
 
 ```javascript
 app.post('/v1/donations', async (req, res) => {
@@ -179,7 +179,7 @@ app.post('/v1/donations', async (req, res) => {
 
 - Où est le problème ? Décrivez-le en une phrase, comme à un collègue.
 
-L'API ne vérifie pas l'id d'une transaction, elle peut donc se répéter plusieurs fois.
+L'API ne vérifié pas l'id d'une transaction, elle peut donc se répéter plusieurs fois.
 
 - Quel dégât concret : prix, sécurité ou scalabilité ? Donnez un exemple chiffré ou une situation.
 
@@ -269,7 +269,7 @@ Ce n'est pas parce que ce n'est pas visible dans le HTML que c'est invisible, F1
 **★★★ · 15 min**  
 *Une API météo gratuite*
 
-Cette API revend les prévisions d'un fournisseur qui facture chaque appel. Elle est ouverte à tous, sans inscription. En mars, un site partenaire met en ligne une page qui interroge l'API toutes les secondes pour chacun de ses visiteurs. La facture du fournisseur est multipliée par 40.
+Cette API revend les prévisions d'un fournisseur qui facture chaque appel. Elle est ouverte à tous, sans inscription. En mars, un site partenaire met en ligne une page qui interroge l’API toutes les secondes pour chacun de ses visiteurs. La facture du fournisseur est multipliée par 40.
 
 ```javascript
 app.get('/v1/forecast', async (req, res) => {
@@ -292,7 +292,7 @@ Surcharge du service, facture qui explose, problème de latence voire d'indispon
 
 - Quel principe du cours s'applique ?
 
-Le rate limiting, un quota de requêtes par client. Au-delà, l'API refuse.
+Le rate limiting, un quota de requêtes par client. Au-delà, l'API refusé.
 
 - Que mettez-vous en place ? Précisez : qui est compté, quelle limite, et ce que l'API répond quand elle est dépassée.
 
@@ -470,7 +470,7 @@ test('le panier applique la remise de 10 %', async () => {
 
 - Citez deux autres cas qu'il faudrait tester sur cette route.
 
-Le total, si c'est le bon code promotion qui est appliquée et s'il est valide ?
+Le total, si c'est le bon code promotion qui est appliquée et s’il est valide ?
 
 ## Cas 10 — Sept lignes, combien de problèmes ?
 

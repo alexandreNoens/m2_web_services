@@ -1,238 +1,238 @@
 # Journal de prompts - Groupe : Alexandre Noens
 
-## Etape 0 - Relecture du contrat
+## Étape 0 - Relecture du contrat
 
-**Ce qu'on a demande a l'IA :**
+**Ce qu'on a demandé à l’IA :**
 > Lire le sujet dans `exo.md`, puis relire le contrat `openapi.yml` et le
-> journal `journal_decisions.md` afin de verifier leur coherence et de proposer
-> des corrections adaptees a une petite application scolaire.
+> journal `journal_decisions.md` afin de vérifier leur cohérence et de proposer
+> des corrections adaptées à une petite application scolaire.
 
 **Ce qu'elle a bien fait :**
 
-- Elle a verifie que les cinq besoins du sujet correspondaient bien a cinq routes REST versionnees.
-- Elle a controle les codes HTTP, la pagination, les prix en centimes et les dates au format RFC 3339.
-- Elle a repere que `cardToken` devait etre obligatoire pour un paiement par carte.
-- Elle a precise que les prix et le montant total d'une commande sont calcules par le serveur.
-- Elle a aligne les erreurs de validation sur le code `422` utilise par FastAPI.
-- Elle a mis a jour le contrat et le journal de decisions ensemble pour eviter qu'ils se contredisent.
+- Elle a vérifié que les cinq besoins du sujet correspondaient bien à cinq routes REST versionnées.
+- Elle a contrôlé les codes HTTP, la pagination, les prix en centimes et les dates au format RFC 3339.
+- Elle a repéré que `cardToken` devait être obligatoire pour un paiement par carte.
+- Elle a précisé que les prix et le montant total d'une commande sont calculés par le serveur.
+- Elle a aligné les erreurs de validation sur le code `422` utilisé par FastAPI.
+- Elle a mis à jour le contrat et le journal de décisions ensemble pour éviter qu'ils se contredisent.
 
-**Ce qu'on a du corriger, et pourquoi :**
+**Ce qu'on a dû corriger, et pourquoi :**
 
-- L'IA a d'abord propose de supprimer la cle d'idempotence pour simplifier l'exercice. C'etait une erreur, car l'etape 4 du TP impose une cle obligatoire sur les paiements.
-- La relecture du cours et du TP en ligne a montre que les erreurs doivent toutes avoir la meme forme. Le contrat utilise donc `application/problem+json`, y compris pour les erreurs de validation.
-- Le profil exposait encore l'email et le telephone. Ces champs ont ete retires, car l'etape 5 precise qu'ils doivent rester en base et ne jamais etre renvoyes.
+- L'IA a d'abord proposé de supprimer la clé d'idempotence pour simplifier l'exercice. C'était une erreur, car l'étape 4 du TP impose une clé obligatoire sur les paiements.
+- La relecture du cours et du TP en ligne a montré que les erreurs doivent toutes avoir la même forme. Le contrat utilise donc `application/problem+json`, y compris pour les erreurs de validation.
+- Le profil exposait encore l'email et le téléphone. Ces champs ont été retirés, car l’étape 5 précise qu'ils doivent rester en base et ne jamais être renvoyés.
 
-## Etape 0 - Verification avec le cours complet
+## Étape 0 - Vérification avec le cours complet
 
-**Ce qu'on a demande a l'IA :**
-> Relire le cours et le TP disponibles en ligne, verifier le contrat par rapport
-> a toutes les consignes, puis corriger le fonctionnement de l'idempotence.
+**Ce qu'on a demandé à l’IA :**
+> Relire le cours et le TP disponibles en ligne, vérifier le contrat par rapport
+> à toutes les consignes, puis corriger le fonctionnement de l'idempotence.
 
 **Ce qu'elle a bien fait :**
 
-- Elle a retrouve dans le TP les exigences exactes de l'etape 4.
-- Elle a rendu le header `Idempotency-Key` obligatoire et a indique que la cle est generee par le client.
-- Elle a defini que la cle est stockee avec le paiement en base pour toute la duree de l'exercice.
-- Elle a documente qu'un rejeu avec la meme cle renvoie exactement la meme reponse `201` sans creer un second paiement.
-- Elle a prevu un `422` si la cle est absente et un `409` si elle est reutilisee pour une requete differente.
-- Elle a verifie la syntaxe YAML et l'absence d'erreurs de formatage dans le diff.
+- Elle a retrouvé dans le TP les exigences exactes de l'étape 4.
+- Elle a rendu le header `Idempotency-Key` obligatoire et a indiqué que la clé est générée par le client.
+- Elle a défini que la clé est stockée avec le paiement en base pour toute la durée de l'exercice.
+- Elle a documenté qu'un rejeu avec la même clé renvoie exactement la même réponse `201` sans créer un second paiement.
+- Elle a prévu un `422` si la clé est absente et un `409` si elle est réutilisée pour une requête différente.
+- Elle a vérifié la syntaxe YAML et l'absence d'erreurs de formatage dans le diff.
 
-**Ce qu'on a du corriger, et pourquoi :**
+**Ce qu'on a dû corriger, et pourquoi :**
 
-- Le contrat disait a la fois qu'une cle differente cree un nouveau paiement et qu'une commande deja payee est dans un etat incompatible. Ces deux regles se contredisaient.
-- La regle finale choisie pour suivre le TP est la suivante : meme cle et meme requete, meme reponse sans nouvel effet ; cle differente, nouveau paiement ; commande annulee, erreur `409`.
-- Les etapes futures ne sont pas encore ajoutees au contrat : le rate limiting et sa reponse `429` seront ajoutes a l'etape 6, puis le champ facultatif `promoCode` a l'etape 7.
+- Le contrat disait à la fois qu'une clé différente crée un nouveau paiement et qu'une commande déjà payée est dans un état incompatible. Ces deux règles se contredisaient.
+- La règle finale choisie pour suivre le TP est la suivante : même clé et même requête, même réponse sans nouvel effet ; clé différente, nouveau paiement ; commande annulée, erreur `409`.
+- Les étapes futures ne sont pas encore ajoutées au contrat : le rate limiting et sa réponse `429` seront ajoutés à l’étape 6, puis le champ facultatif `promoCode` à l’étape 7.
 
-## Etape 1 - Implementation des cinq routes
+## Étape 1 - Implémentation des cinq routes
 
-**Ce qu'on a demande a l'IA :**
-> Implementer l'etape 1 en utilisant le contrat `openapi.yml`,
-> completer les journaux de decisions et de prompts, et rendre les cinq routes
+**Ce qu'on a demandé à l’IA :**
+> Implémenter l'étape 1 en utilisant le contrat `openapi.yml`,
+> compléter les journaux de décisions et de prompts, et rendre les cinq routes
 > testables avec curl. FastAPI doit tourner localement et PostgreSQL dans Docker.
 
 **Ce qu'elle a bien fait :**
 
-- Elle a initialise une application FastAPI et un PostgreSQL Docker sans ajouter d'architecture inutile.
-- Elle a implemente les cinq routes sous `/v1` avec les champs et codes HTTP du contrat.
-- Elle a ajoute une pagination par curseur, le calcul serveur des prix et l'idempotence des paiements.
-- Elle a uniformise les erreurs au format `application/problem+json`, y compris les erreurs `422` generees par FastAPI.
-- Elle a cree un seed reproductible contenant 20 restaurants et 5 000 commandes.
-- Elle a fourni des UUID stables et les cinq commandes curl necessaires a la demonstration.
-- Elle a verifie les routes sur une vraie instance PostgreSQL et controle le nombre de donnees en base.
+- Elle a initialisé une application FastAPI et un PostgreSQL Docker sans ajouter d'architecture inutile.
+- Elle a implémenté les cinq routes sous `/v1` avec les champs et codes HTTP du contrat.
+- Elle a ajouté une pagination par curseur, le calcul serveur des prix et l'idempotence des paiements.
+- Elle a uniformisé les erreurs au format `application/problem+json`, y compris les erreurs `422` générées par FastAPI.
+- Elle a créé un seed reproductible contenant 20 restaurants et 5 000 commandes.
+- Elle a fourni des UUID stables et les cinq commandes curl nécessaires à la démonstration.
+- Elle a vérifié les routes sur une vraie instance PostgreSQL et contrôlé le nombre de données en base.
 
-**Ce qu'on a du corriger, et pourquoi :**
+**Ce qu'on a dû corriger, et pourquoi :**
 
-- La premiere version du seed ajoutait tous les objets avant un seul commit. Comme certaines cles etrangeres etaient renseignees directement sans relation ORM, SQLAlchemy ne garantissait pas l'ordre d'insertion attendu.
-- Des `flush` explicites ont ete ajoutes apres les utilisateurs/restaurants puis apres les articles, afin que chaque parent existe avant l'insertion des commandes.
-- La verification a aussi confirme que le prix d'une commande devait venir de la base et non du corps JSON; le corps de creation ne contient donc jamais de prix fourni par le client.
+- La première version du seed ajoutait tous les objets avant un seul commit. Comme certaines clés étrangères étaient renseignées directement sans relation ORM, SQLAlchemy ne garantissait pas l'ordre d'insertion attendu.
+- Des `flush` explicites ont été ajoutés après les utilisateurs/restaurants puis après les articles, afin que chaque parent existe avant l'insertion des commandes.
+- La vérification a aussi confirmé que le prix d'une commande devait venir de la base et non du corps JSON; le corps de création ne contient donc jamais de prix fourni par le client.
 
-## Etape 2 - Uniformisation et preuves des erreurs
+## Étape 2 - Uniformisation et preuves des erreurs
 
-**Ce qu'on a demande a l'IA :**
-> Verifier que l'implementation respecte les criteres de l'etape 2,
-> puis creer `preuves/etape_2` avec un `Makefile` et un `README.md` pour preparer
-> les trois captures demandees. Completer ensuite le README avec les reponses
+**Ce qu'on a demandé à l’IA :**
+> Vérifier que l'implémentation respecte les critères de l'étape 2,
+> puis créer `preuves/etape_2` avec un `Makefile` et un `README.md` pour préparer
+> les trois captures demandées. Compléter ensuite le README avec les réponses
 > curl et corriger le champ `type` lorsqu'il vaut `null`.
 
 **Ce qu'elle a bien fait :**
 
-- Elle a controle les trois cas imposes : commande inexistante en `404`, panier vide en `422` et JSON illisible en `422` plutot qu'en `500`.
-- Elle a verifie que les reponses utilisent toutes `application/problem+json` avec les champs `type`, `title`, `status`, `detail` et `instance`.
-- Elle a ajoute un gestionnaire global pour convertir aussi les erreurs HTTP de FastAPI et Starlette dans ce format unique.
-- Elle a cree un `Makefile` permettant d'afficher chaque erreur et une cible `make check` qui controle automatiquement les codes, le type de contenu et la forme du JSON.
-- Elle a prepare les trois emplacements de captures et documente dans le README les reponses HTTP completes obtenues avec curl.
-- Elle a ajoute les choix de l'etape 2 au journal de decisions et les commandes de verification au README principal.
+- Elle a contrôlé les trois cas imposés : commande inexistante en `404`, panier vide en `422` et JSON illisible en `422` plutôt qu'en `500`.
+- Elle a vérifié que les réponses utilisent toutes `application/problem+json` avec les champs `type`, `title`, `status`, `detail` et `instance`.
+- Elle a ajouté un gestionnaire global pour convertir aussi les erreurs HTTP de FastAPI et Starlette dans ce format unique.
+- Elle a créé un `Makefile` permettant d'afficher chaque erreur et une cible `make check` qui contrôle automatiquement les codes, le type de contenu et la forme du JSON.
+- Elle a préparé les trois emplacements de captures et documenté dans le README les réponses HTTP complètes obtenues avec curl.
+- Elle a ajouté les choix de l'étape 2 au journal de décisions et les commandes de vérification au README principal.
 
-**Ce qu'on a du corriger, et pourquoi :**
+**Ce qu'on a dû corriger, et pourquoi :**
 
-- La premiere version de `preuves/etape_2/README.md` indiquait seulement les commandes et les emplacements des captures. Les sorties HTTP et JSON ont ete ajoutees pour conserver le meme niveau de preuve que dans l'etape 1.
-- Les erreurs metier sans URI specifique renvoyaient `"type": null`. La valeur standard RFC `"about:blank"` est maintenant utilisee afin que le champ reste explicite et jamais nul.
-- Le controle automatique a ete renforce pour echouer si `type` vaut `null`.
-- Le serveur de demonstration avait ete lance sans l'option `--reload`; les dernieres corrections ont donc ete validees sur une nouvelle instance avant de demander un redemarrage pour les captures.
+- La première version de `preuves/etape_2/README.md` indiquait seulement les commandes et les emplacements des captures. Les sorties HTTP et JSON ont été ajoutées pour conserver le même niveau de preuve que dans l'étape 1.
+- Les erreurs métier sans URI spécifique renvoyaient `"type": null`. La valeur standard RFC `"about:blank"` est maintenant utilisée afin que le champ reste explicite et jamais nul.
+- Le contrôle automatique a été renforcé pour échouer si `type` vaut `null`.
+- Le serveur de démonstration avait été lancé sans l'option `--reload`; les dernières corrections ont donc été validées sur une nouvelle instance avant de demander un redémarrage pour les captures.
 
-## Etape 3 - Pagination bornee et preuves SQL
+## Étape 3 - Pagination bornée et preuves SQL
 
-**Ce qu'on a demande a l'IA :**
-> Planifier puis implementer l'etape 3, optimiser la liste des
+**Ce qu'on a demandé à l’IA :**
+> Planifier puis implémenter l'étape 3, optimiser la liste des
 > commandes pour plusieurs millions de lignes et produire des preuves
 > rejouables de la limite et de la page suivante.
 
 **Ce qu'elle a bien fait :**
 
-- Elle a conserve les choix deja presents et proportionnes au projet : 20 commandes par defaut, 100 maximum et pagination par curseur.
-- Elle a remplace le filtre compose avec `OR` par une comparaison du couple `(created_at, id)` correspondant exactement a l'ordre de tri.
-- Elle a ajoute un index composite pour eviter de parcourir les pages precedentes lors d'une pagination profonde.
-- Elle a conserve `LIMIT limit + 1` afin de detecter la page suivante sans charger toute la table.
-- Elle a aligne le contrat OpenAPI, le journal de decisions et les exemples de curseur.
-- Elle a ajoute des controles automatiques pour la page par defaut, la page suivante, le maximum et la demande de 100 000 elements.
+- Elle a conservé les choix déjà présents et proportionnés au projet : 20 commandes par défaut, 100 maximum et pagination par curseur.
+- Elle a remplacé le filtre composé avec `OR` par une comparaison du couple `(created_at, id)` correspondant exactement à l’ordre de tri.
+- Elle a ajouté un index composite pour éviter de parcourir les pages précédentes lors d'une pagination profonde.
+- Elle a conservé `LIMIT limit + 1` afin de détecter la page suivante sans charger toute la table.
+- Elle a aligné le contrat OpenAPI, le journal de décisions et les exemples de curseur.
+- Elle a ajouté des contrôles automatiques pour la page par défaut, la page suivante, le maximum et la demande de 100 000 éléments.
 
-**Ce qu'on a du corriger, et pourquoi :**
+**Ce qu'on a dû corriger, et pourquoi :**
 
-- Le modele possedait seulement un index sur `created_at`, alors que le tri utilise aussi `id`; PostgreSQL devait encore departager ou filtrer certaines lignes.
-- Les exemples de curseur documentes ne contenaient pas l'identifiant requis par l'implementation. Ils ont ete remplaces par un curseur complet.
-- `create_all` ne cree pas un nouvel index lorsque la table existe deja. La creation idempotente de l'index est donc aussi executee au demarrage et avant le seed.
+- Le modèle possédait seulement un index sur `created_at`, alors que le tri utilise aussi `id`; PostgreSQL devait encore départager ou filtrer certaines lignes.
+- Les exemples de curseur documentés ne contenaient pas l'identifiant requis par l'implémentation. Ils ont été remplacés par un curseur complet.
+- `create_all` ne crée pas un nouvel index lorsque la table existe déjà. La création idempotente de l'index est donc aussi exécutée au démarrage et avant le seed.
 
-## Etape 4 - Idempotence et preuves des paiements
+## Étape 4 - Idempotence et preuves des paiements
 
-**Ce qu'on a demande a l'IA :**
-> Implementer l'etape 4, verifier l'idempotence deja presente dans
-> la route de paiement et produire des preuves rejouables pour tous les resultats
+**Ce qu'on a demandé à l’IA :**
+> Implémenter l'étape 4, vérifier l'idempotence déjà presente dans
+> la route de paiement et produire des preuves rejouables pour tous les résultats
 > attendus.
 
 **Ce qu'elle a bien fait :**
 
-- Elle a verifie que la cle obligatoire, sa contrainte d'unicite et l'empreinte de la requete couvrent les rejeux et les acces concurrents.
-- Elle a cree un controle qui envoie trois fois le meme paiement et compare strictement les trois corps de reponse.
-- Elle a interroge directement PostgreSQL pour prouver qu'une seule ligne correspond a la cle rejouee.
-- Elle a controle qu'une autre cle cree un autre paiement et qu'une requete sans cle est refusee en `422` avec le format d'erreur commun.
-- Elle a utilise des cles horodatees afin que les preuves restent rejouables sans supprimer les paiements precedents.
+- Elle a vérifié que la clé obligatoire, sa contrainte d'unicité et l'empreinte de la requête couvrent les rejeux et les accès concurrents.
+- Elle a créé un contrôle qui envoie trois fois le même paiement et compare strictement les trois corps de réponse.
+- Elle a interroge directement PostgreSQL pour prouver qu'une seule ligne correspond à la clé rejouée.
+- Elle a contrôlé qu'une autre clé crée un autre paiement et qu'une requête sans clé est refusée en `422` avec le format d'erreur commun.
+- Elle a utilisé des clés horodatées afin que les preuves restent rejouables sans supprimer les paiements précédents.
 
-**Ce qu'on a du corriger, et pourquoi :**
+**Ce qu'on a dû corriger, et pourquoi :**
 
-- L'implementation metier existante couvrait deja les criteres de l'etape; il ne fallait pas la remplacer par une nouvelle abstraction inutile.
-- Une cle fixe aurait fait dependre les demonstrations suivantes de l'etat de la base. Les scripts generent donc une nouvelle paire de cles a chaque execution de `make`.
-- Comparer seulement les identifiants ne prouvait pas que les reponses etaient identiques. Le controle utilise aussi `cmp` sur les corps JSON complets.
+- L'implémentation métier existante couvrait déjà les critères de l'étape; il ne fallait pas la remplacer par une nouvelle abstraction inutile.
+- Une clé fixe aurait fait dépendre les démonstrations suivantes de l'état de la base. Les scripts génèrent donc une nouvelle paire de clés à chaque exécution de `make`.
+- Comparer seulement les identifiants ne prouvait pas que les réponses étaient identiques. Le contrôle utilise aussi `cmp` sur les corps JSON complets.
 
-## Etape 5 - Profil sans fuite
+## Étape 5 - Profil sans fuite
 
-**Ce qu'on a demande a l'IA :**
-> Implementer l'etape 5 et produire une validation dans `preuves/` identique aux
-> etapes precedentes, en prouvant les champs presents en base et leur absence de
-> toutes les reponses publiques.
-
-**Ce qu'elle a bien fait :**
-
-- Elle a verifie que la table contient bien un e-mail, un telephone et un mot de passe hache.
-- Elle a conserve un schema public avec une liste explicite de quatre champs autorises.
-- Elle a limite la requete SQL de profil a ces quatre colonnes au lieu de charger l'utilisateur complet.
-- Elle a ajoute un controle rejouable qui compare les colonnes et un enregistrement en base avec la reponse HTTP.
-- Elle a verifie qu'une commande expose uniquement `userId` et jamais un objet utilisateur ni ses donnees sensibles.
-
-**Ce qu'on a du corriger, et pourquoi :**
-
-- Le schema de reponse FastAPI filtrait deja les champs sensibles, mais la route chargeait toutes les colonnes du modele ORM. La selection explicite reduit les donnees manipulees et garantit qu'une future colonne ne sortira pas automatiquement.
-- Une preuve portant uniquement sur le profil ne couvrait pas la consigne concernant les autres routes. Le controle inspecte donc aussi une commande.
-
-## Etape 6 - Limitation du trafic et preuves
-
-**Ce qu'on a demande a l'IA :**
-> Implementer l'etape 6 et produire dans `preuves/` une validation
-> identique aux etapes precedentes, sans realiser la capture d'ecran.
+**Ce qu'on a demandé à l’IA :**
+> Implémenter l'étape 5 et produire une validation dans `preuves/` identique aux
+> étapes précédentes, en prouvant les champs présents en base et leur absence de
+> toutes les réponses publiques.
 
 **Ce qu'elle a bien fait :**
 
-- Elle a place la limitation dans un middleware execute avant les routes et l'acces a PostgreSQL.
-- Elle a limite chaque adresse IP a 100 requetes sur 60 secondes sans bloquer les autres adresses.
-- Elle a renvoye une erreur `429 application/problem+json` avec un header `Retry-After` et un detail indiquant le delai.
-- Elle a ajoute la reponse `429` au contrat OpenAPI et documente le passage a un compteur Redis partage pour trois serveurs.
-- Elle a cree une boucle rejouable de 200 requetes qui compte automatiquement les reponses `200` et `429`, puis controle un second client.
-- Elle a valide la nouvelle preuve et rejoue les controles des etapes 1 a 4 sans regression.
+- Elle a vérifié que la table contient bien un e-mail, un téléphone et un mot de passe haché.
+- Elle a conservé un schéma public avec une liste explicite de quatre champs autorisés.
+- Elle a limite la requête SQL de profil à ces quatre colonnes au lieu de charger l'utilisateur complet.
+- Elle a ajouté un contrôle rejouable qui compare les colonnes et un enregistrement en base avec la réponse HTTP.
+- Elle a vérifié qu'une commande expose uniquement `userId` et jamais un objet utilisateur ni ses données sensibles.
 
-**Ce qu'on a du corriger, et pourquoi :**
+**Ce qu'on a dû corriger, et pourquoi :**
 
-- Utiliser `X-Forwarded-For` pour simuler deux clients aurait permis a un appelant de contourner la limite si ce header etait accepte sans proxy de confiance. La preuve utilise donc deux adresses loopback sources distinctes.
-- Un controle place dans chaque route aurait duplique la logique et aurait pu acceder a la base avant le refus. Le middleware retourne directement la reponse sans appeler la route lorsque le quota est atteint.
-- Un compteur en memoire ne serait pas coherent entre trois instances. Ce choix est conserve pour l'exercice mono-instance, avec Redis documente comme solution pour un deploiement distribue.
+- Le schéma de réponse FastAPI filtrait déjà les champs sensibles, mais la route chargeait toutes les colonnes du modèle ORM. La sélection explicite réduit les données manipulées et garantit qu'une future colonne ne sortira pas automatiquement.
+- Une preuve portant uniquement sur le profil ne couvrait pas la consigne concernant les autres routes. Le contrôle inspecte donc aussi une commande.
 
-## Etape 7 - Evolution compatible et codes promotionnels
+## Étape 6 - Limitation du trafic et preuves
 
-**Ce qu'on a demande a l'IA :**
-> Implementer l'etape 7, reproduire le rendu des branches precedentes dans
-> `preuves/` et mettre a jour les differents fichiers Markdown.
+**Ce qu'on a demandé à l’IA :**
+> Implémenter l'étape 6 et produire dans `preuves/` une validation
+> identique aux étapes précédentes, sans réaliser la capture d'ecran.
 
 **Ce qu'elle a bien fait :**
 
-- Elle a etudie les branches `step-0` a `step-6` avant de modifier le projet afin de conserver les conventions de preuve et de documentation.
-- Elle a ajoute `promoCode` comme propriete facultative sans changer la route `/v1`, les champs obligatoires ni le schema de reponse.
-- Elle a place les promotions dans une nouvelle table compatible avec l'initialisation existante et ajoute `BIENVENUE10` au seed rejouable.
-- Elle a applique la remise uniquement avec des entiers en centimes et documente la regle d'arrondi.
-- Elle a cree une preuve automatique qui controle les totaux exacts avec et sans promotion, les champs historiques et le format d'erreur d'un code inconnu.
-- Elle a aligne le contrat OpenAPI, le README principal, le journal de decisions et les deux captures demandees.
+- Elle a placé la limitation dans un middleware exécuté avant les routes et l'accès à PostgreSQL.
+- Elle a limite chaque adresse IP à 100 requêtes sur 60 secondes sans bloquer les autres adresses.
+- Elle a renvoyé une erreur `429 application/problem+json` avec un header `Retry-After` et un détail indiquant le délai.
+- Elle a ajouté la réponse `429` au contrat OpenAPI et documenté le passage à un compteur Redis partagé pour trois serveurs.
+- Elle a créé une boucle rejouable de 200 requêtes qui compte automatiquement les réponses `200` et `429`, puis contrôle un second client.
+- Elle a validé la nouvelle preuve et rejoué les contrôles des étapes 1 à 4 sans régression.
 
-**Ce qu'on a du corriger, et pourquoi :**
+**Ce qu'on a dû corriger, et pourquoi :**
 
-- Ajouter des colonnes de promotion a `orders` aurait exige une vraie migration, car `create_all` ne modifie pas les tables existantes. Une table de codes separee et le total final existant suffisent pour cette etape.
-- Verifier seulement que le total promotionnel est inferieur aurait pu laisser passer une remise appliquee deux fois. La preuve attend exactement `1780` puis `1602` centimes.
-- Une version 2 aurait duplique l'API sans necessite : l'ajout d'un champ de requete facultatif est compatible avec les clients existants.
+- Utiliser `X-Forwarded-For` pour simuler deux clients aurait permis à un appelant de contourner la limite si ce header était accepté sans proxy de confiance. La preuve utilise donc deux adresses loopback sources distinctes.
+- Un contrôle placé dans chaque route aurait dupliqué la logique et aurait pu accéder à la base avant le refus. Le middleware retourne directement la réponse sans appeler la route lorsque le quota est atteint.
+- Un compteur en mémoire ne serait pas cohérent entre trois instances. Ce choix est conservé pour l'exercice mono-instance, avec Redis documenté comme solution pour un déploiement distribué.
 
-## Etape 8 - Filet de securite automatise
+## Étape 7 - Évolution compatible et codes promotionnels
 
-**Ce qu'on a demande a l'IA :**
-> Implementer l'etape 8 de l'exercice avec au moins six tests automatiques et
-> les memes preuves et mises a jour Markdown que les etapes precedentes.
-
-**Ce qu'elle a bien fait :**
-
-- Elle a selectionne exactement six scenarios qui couvrent toutes les protections minimales demandees et deux regressions importantes supplementaires.
-- Elle a utilise la vraie application FastAPI et PostgreSQL au lieu de mocks qui auraient masque les effets en base.
-- Elle a verifie les corps, les listes de champs, les montants et les lignes SQL plutot que les seuls statuts HTTP.
-- Elle a rendu la suite deterministe en rejouant le seed et en nettoyant les paiements et commandes crees.
-- Elle a regroupe le demarrage de PostgreSQL et les six tests derriere une seule commande `make`.
-- Elle a produit une preuve verte et une preuve rouge obtenue apres le sabotage temporaire de la limite de pagination.
-
-**Ce qu'on a du corriger, et pourquoi :**
-
-- Tester le double paiement uniquement par l'egalite des reponses ne prouvait pas l'absence d'un second effet. Le test compte aussi les lignes dans `payments`.
-- Faire dependre les tests d'un serveur Uvicorn manuel aurait rendu la suite sensible au code deja charge et au limiteur en memoire. `TestClient` cree une application neuve dans le processus de test.
-- Le sabotage devait retirer une vraie protection sans affaiblir definitivement le projet. La limite a ete portee temporairement a 100 000 pour obtenir le test rouge, puis restauree a 100.
-
-## Etape 9 - Position du livreur
-
-**Ce qu'on a demande a l'IA :**
-> Implementer l'etape 9 de `exo.md` avec le meme rendu que les branches
-> precedentes, sur une branche `step-9`, et preparer la preuve sans capture.
+**Ce qu'on a demandé à l’IA :**
+> Implémenter l'étape 7, reproduire le rendu des branches précédentes dans
+> `preuves/` et mettre à jour les différents fichiers Markdown.
 
 **Ce qu'elle a bien fait :**
 
-- Elle a compare les branches precedentes avant de reprendre leurs conventions de code, de documentation et de preuve.
-- Elle a modelise la position courante comme une ressource remplacee avec `PUT` et lue avec `GET`.
-- Elle a conserve une seule position par livreur et valide les bornes geographiques dans l'API comme dans PostgreSQL.
-- Elle a ajoute un quota glissant independant de 30 positions par minute pour chaque livreur.
-- Elle a produit une demonstration rejouable avec 50 envois pour un livreur et un second livreur qui reste admis.
-- Elle a aligne l'implementation, le contrat OpenAPI, le README et le journal de decisions.
+- Elle a étudié les branches `step-0` à `step-6` avant de modifier le projet afin de conserver les conventions de preuve et de documentation.
+- Elle a ajouté `promoCode` comme propriété facultative sans changer la route `/v1`, les champs obligatoires ni le schéma de réponse.
+- Elle a placé les promotions dans une nouvelle table compatible avec l'initialisation existante et ajouté `BIENVENUE10` au seed rejouable.
+- Elle a appliqué la remise uniquement avec des entiers en centimes et documenté la règle d'arrondi.
+- Elle a créé une preuve automatique qui contrôle les totaux exacts avec et sans promotion, les champs historiques et le format d'erreur d'un code inconnu.
+- Elle a aligné le contrat OpenAPI, le README principal, le journal de décisions et les deux captures demandées.
 
-**Ce qu'on a du corriger, et pourquoi :**
+**Ce qu'on a dû corriger, et pourquoi :**
 
-- Reutiliser uniquement la limite globale par adresse IP aurait ralenti ensemble deux livreurs derriere la meme adresse. Un compteur dedie utilise donc `courierId`.
-- Conserver toutes les positions aurait ajoute une table d'historique inutile au resultat attendu. La cle primaire `courier_id` garantit une seule position courante.
-- Une preuve dependant d'un compteur deja utilise aurait ete difficile a rejouer. Le Makefile lance sa propre instance Uvicorn pour repartir avec des compteurs vides.
+- Ajouter des colonnes de promotion à `orders` aurait exigé une vraie migration, car `create_all` ne modifie pas les tables existantes. Une table de codes séparée et le total final existant suffisent pour cette étape.
+- Vérifier seulement que le total promotionnel est inférieur aurait pu laisser passer une remise appliquée deux fois. La preuve attend exactement `1780` puis `1602` centimes.
+- Une version 2 aurait dupliqué l'API sans nécessité : l'ajout d'un champ de requête facultatif est compatible avec les clients existants.
+
+## Étape 8 - Filet de sécurité automatisé
+
+**Ce qu'on a demandé à l’IA :**
+> Implémenter l'étape 8 de l'exercice avec au moins six tests automatiques et
+> les mêmes preuves et mises à jour Markdown que les étapes précédentes.
+
+**Ce qu'elle a bien fait :**
+
+- Elle a sélectionné exactement six scénarios qui couvrent toutes les protections minimales demandées et deux régressions importantes supplémentaires.
+- Elle a utilisé la vraie application FastAPI et PostgreSQL au lieu de mocks qui auraient masqué les effets en base.
+- Elle a vérifié les corps, les listes de champs, les montants et les lignes SQL plutôt que les seuls statuts HTTP.
+- Elle a rendu la suite déterministe en rejouant le seed et en nettoyant les paiements et commandes créés.
+- Elle a regroupé le démarrage de PostgreSQL et les six tests derrière une seule commande `make`.
+- Elle a produit une preuve verte et une preuve rouge obtenue après le sabotage temporaire de la limite de pagination.
+
+**Ce qu'on a dû corriger, et pourquoi :**
+
+- Tester le double paiement uniquement par l'égalité des réponses ne prouvait pas l'absence d'un second effet. Le test compte aussi les lignes dans `payments`.
+- Faire dépendre les tests d'un serveur Uvicorn manuel aurait rendu la suite sensible au code déjà charge et au limiteur en mémoire. `TestClient` crée une application neuve dans le processus de test.
+- Le sabotage devait retirer une vraie protection sans affaiblir définitivement le projet. La limite a été portée temporairement à 100 000 pour obtenir le test rouge, puis restaurée à 100.
+
+## Étape 9 - Position du livreur
+
+**Ce qu'on a demandé à l’IA :**
+> Implémenter l'étape 9 de `exo.md` avec le même rendu que les branches
+> précédentes, sur une branche `step-9`, et préparer la preuve sans capture.
+
+**Ce qu'elle a bien fait :**
+
+- Elle a comparé les branches précédentes avant de reprendre leurs conventions de code, de documentation et de preuve.
+- Elle a modélisé la position courante comme une ressource remplacée avec `PUT` et lue avec `GET`.
+- Elle a conservé une seule position par livreur et validé les bornes géographiques dans l'API comme dans PostgreSQL.
+- Elle a ajouté un quota glissant indépendant de 30 positions par minute pour chaque livreur.
+- Elle a produit une démonstration rejouable avec 50 envois pour un livreur et un second livreur qui reste admis.
+- Elle a aligné l'implémentation, le contrat OpenAPI, le README et le journal de décisions.
+
+**Ce qu'on a dû corriger, et pourquoi :**
+
+- Réutiliser uniquement la limite globale par adresse IP aurait ralenti ensemble deux livreurs derrière la même adresse. Un compteur dédié utilise donc `courierId`.
+- Conserver toutes les positions aurait ajouté une table d'historique inutile au résultat attendu. La clé primaire `courier_id` garantit une seule position courante.
+- Une preuve dépendant d'un compteur déjà utilisé aurait été difficile à rejouer. Le Makefile lance sa propre instance Uvicorn pour repartir avec des compteurs vides.

@@ -1,12 +1,12 @@
-# Preuves - Etape 3
+# Preuves - Étape 3
 
-La liste des commandes utilise une pagination par curseur avec 20 elements par
-defaut et un maximum de 100. Une limite superieure est refusee avec une erreur
-`422` afin de ne jamais lancer une lecture non bornee.
+La liste des commandes utilise une pagination par curseur avec 20 éléments par
+défaut et un maximum de 100. Une limite supérieure est refusée avec une erreur
+`422` afin de ne jamais lancer une lecture non bornée.
 
-## Verification avec Make
+## Vérification avec Make
 
-L'API et PostgreSQL doivent etre demarres. Depuis ce dossier :
+L'API et PostgreSQL doivent être démarrés. Depuis ce dossier :
 
 ```bash
 make check
@@ -16,15 +16,15 @@ make oversized-page
 make explain
 ```
 
-`make check` controle le nombre d'elements des deux premieres pages, l'absence
+`make check` contrôle le nombre d'éléments des deux premières pages, l'absence
 de doublons entre elles, la limite de 100 et le refus d'une limite de 100 000.
 
-## Capture demandee
+## Capture demandée
 
-Executer `make oversized-page` puis capturer le terminal. La reponse attendue
-est une erreur `422 application/problem+json` dont le detail indique que
-`query.limit` doit etre inferieur ou egal a 100. Aucun tableau de commandes
-n'est renvoye.
+Exécuter `make oversized-page` puis capturer le terminal. La réponse attendue
+est une erreur `422 application/problem+json` dont le détail indique que
+`query.limit` doit être inférieur ou égal à 100. Aucun tableau de commandes
+n'est renvoyé.
 
 Sortie obtenue avec `make oversized-page` :
 
@@ -43,13 +43,13 @@ content-type: application/problem+json
 }
 ```
 
-`make next-page` a egalement renvoye deux pages distinctes contenant chacune
+`make next-page` a également renvoyé deux pages distinctes contenant chacune
 20 commandes et deux curseurs successifs.
 
-## Requete bornee
+## Requête bornée
 
-Pour une page obtenue apres un curseur, SQLAlchemy envoie une requete equivalente
-a celle-ci :
+Pour une page obtenue après un curseur, SQLAlchemy envoie une requête équivalente
+à celle-ci :
 
 ```sql
 SELECT orders.id, orders.restaurant_id, orders.user_id, orders.status,
@@ -61,18 +61,18 @@ ORDER BY orders.created_at DESC, orders.id DESC
 LIMIT :limit_plus_one;
 ```
 
-Pour une page de 20 commandes, `limit_plus_one` vaut 21. La ligne supplementaire
-sert uniquement a detecter l'existence de la page suivante; elle n'est jamais
-exposee au client.
+Pour une page de 20 commandes, `limit_plus_one` vaut 21. La ligne supplémentaire
+sert uniquement à détecter l'existence de la page suivante; elle n'est jamais
+exposée au client.
 
-L'index utilise le meme ordre que le filtre et le tri :
+L’index utilise le même ordre que le filtre et le tri :
 
 ```sql
 CREATE INDEX ix_orders_created_at_id_desc
 ON orders (created_at DESC, id DESC);
 ```
 
-`make explain` affiche le plan reel de PostgreSQL pour verifier le `LIMIT` et
+`make explain` affiche le plan réel de PostgreSQL pour vérifier le `LIMIT` et
 l'utilisation de cet index.
 
 Extrait du plan obtenu sur la base contenant plus de 5 000 commandes :

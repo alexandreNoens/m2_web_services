@@ -1,12 +1,12 @@
-# Preuves - Etape 2
+# Preuves - Étape 2
 
-Ce dossier regroupe les trois erreurs demandees pour l'etape 2. Elles utilisent
-toutes le type de contenu `application/problem+json` et exactement les memes
+Ce dossier regroupe les trois erreurs demandées pour l'étape 2. Elles utilisent
+toutes le type de contenu `application/problem+json` et exactement les mêmes
 champs : `type`, `title`, `status`, `detail` et `instance`.
 
-## Verification avec Make
+## Vérification avec Make
 
-L'API et PostgreSQL doivent etre demarres. Depuis ce dossier :
+L'API et PostgreSQL doivent être démarrés. Depuis ce dossier :
 
 ```bash
 make check
@@ -15,9 +15,9 @@ make empty-cart
 make invalid-json
 ```
 
-`make check` controle automatiquement les codes HTTP et la forme des trois
-reponses. Les trois autres commandes affichent les en-tetes et le JSON pour
-realiser les captures.
+`make check` contrôle automatiquement les codes HTTP et la forme des trois
+réponses. Les trois autres commandes affichent les en-têtes et le JSON pour
+réaliser les captures.
 
 ## Captures
 
@@ -59,7 +59,7 @@ content-type: application/problem+json
 }
 ```
 
-Le champ `detail` identifie le champ `items` et indique qu'il doit contenir au
+Le champ `detail` identifie le champ `items` et indique qu’il doit contenir au
 moins un article.
 
 ### JSON illisible - 422
@@ -81,4 +81,4 @@ content-type: application/problem+json
 }
 ```
 
-Cette erreur reste une erreur client 4xx et ne provoque jamais de reponse 500.
+Cette erreur reste une erreur client 4xx et ne provoque jamais de réponse 500.

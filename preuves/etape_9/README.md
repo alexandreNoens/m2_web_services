@@ -1,39 +1,39 @@
-# Preuves - Etape 9
+# Preuves - Étape 9
 
-La position courante d'un livreur est remplacee avec
-`PUT /v1/couriers/{courierId}/location` et lue avec `GET` sur la meme ressource.
-Une seule ligne est conservee en base pour chaque livreur.
+La position courante d'un livreur est remplacée avec
+`PUT /v1/couriers/{courierId}/location` et lue avec `GET` sur la même ressource.
+Une seule ligne est conservée en base pour chaque livreur.
 
-Chaque livreur dispose de son propre quota de 30 positions sur une fenetre
-glissante de 60 secondes. L'envoi normal toutes les cinq secondes represente 12
+Chaque livreur dispose de son propre quota de 30 positions sur une fenêtre
+glissante de 60 secondes. L'envoi normal toutes les cinq secondes représente 12
 positions par minute et reste donc sous la limite.
 
-## Verification avec Make
+## Vérification avec Make
 
-Installer les dependances du projet, puis lancer :
+Installer les dépendances du projet, puis lancer :
 
 ```bash
 make -C preuves/etape_9 check
 ```
 
-La commande demarre PostgreSQL, rejoue le seed et lance une instance Uvicorn
-dediee sur le port `8099`. Elle verifie automatiquement que :
+La commande démarre PostgreSQL, rejoue le seed et lance une instance Uvicorn
+dédiée sur le port `8099`. Elle vérifie automatiquement que :
 
-- 50 envois du premier livreur produisent 30 reponses `200` et 20 reponses `429` ;
+- 50 envois du premier livreur produisent 30 réponses `200` et 20 réponses `429` ;
 - le refus respecte `application/problem+json` et fournit `Retry-After` ;
-- le second livreur peut encore enregistrer sa position avec une reponse `200` ;
-- les deux positions courantes peuvent etre lues ;
-- le premier livreur conserve son 30e point, pas les 20 points refuses.
+- le second livreur peut encore enregistrer sa position avec une réponse `200` ;
+- les deux positions courantes peuvent être lues ;
+- le premier livreur conserve son 30e point, pas les 20 points refusés.
 
-Le serveur de preuve est arrete automatiquement, meme en cas d'echec. Le port
-peut etre modifie, par exemple avec `make -C preuves/etape_9 check PORT=8100`.
+Le serveur de preuve est arrêté automatiquement, même en cas d'échec. Le port
+peut être modifié, par exemple avec `make -C preuves/etape_9 check PORT=8100`.
 
-## Demonstration avec deux livreurs
+## Démonstration avec deux livreurs
 
-Pour afficher le bilan, la reponse `429` et les deux positions a capturer :
+Pour afficher le bilan, la réponse `429` et les deux positions à capturer :
 
 ```bash
 make -C preuves/etape_9 two-couriers
 ```
 
-![Demonstration avec deux livreurs](demonstration_avec_deux_livreurs.png)
+![Démonstration avec deux livreurs](demonstration_avec_deux_livreurs.png)
