@@ -85,7 +85,11 @@ paths:
     post:
       tags: [Orders]
       summary: Creer une commande dans un restaurant
-      description: Les prix et le montant total sont calcules par le serveur a partir des articles en base.
+      description: |
+        Les prix et le montant total sont calcules par le serveur a partir des
+        articles en base. Le champ facultatif promoCode applique la remise
+        correspondante au montant total. Son absence conserve exactement le
+        comportement historique de la version 1.
       parameters:
         - in: path
           name: restaurantId
@@ -371,6 +375,13 @@ components:
               quantity:
                 type: integer
                 minimum: 1
+        promoCode:
+          type: string
+          nullable: true
+          minLength: 1
+          maxLength: 64
+          example: BIENVENUE10
+          description: Code promotionnel facultatif valide par le serveur
 
     CreatePaymentRequest:
       type: object

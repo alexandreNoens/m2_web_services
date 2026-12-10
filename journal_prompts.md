@@ -173,3 +173,24 @@
 - Utiliser `X-Forwarded-For` pour simuler deux clients aurait permis a un appelant de contourner la limite si ce header etait accepte sans proxy de confiance. La preuve utilise donc deux adresses loopback sources distinctes.
 - Un controle place dans chaque route aurait duplique la logique et aurait pu acceder a la base avant le refus. Le middleware retourne directement la reponse sans appeler la route lorsque le quota est atteint.
 - Un compteur en memoire ne serait pas coherent entre trois instances. Ce choix est conserve pour l'exercice mono-instance, avec Redis documente comme solution pour un deploiement distribue.
+
+## Etape 7 - Evolution compatible et codes promotionnels
+
+**Ce qu'on a demande a l'IA :**
+> Implementer l'etape 7, reproduire le rendu des branches precedentes dans
+> `preuves/` et mettre a jour les differents fichiers Markdown.
+
+**Ce qu'elle a bien fait :**
+
+- Elle a etudie les branches `step-0` a `step-6` avant de modifier le projet afin de conserver les conventions de preuve et de documentation.
+- Elle a ajoute `promoCode` comme propriete facultative sans changer la route `/v1`, les champs obligatoires ni le schema de reponse.
+- Elle a place les promotions dans une nouvelle table compatible avec l'initialisation existante et ajoute `BIENVENUE10` au seed rejouable.
+- Elle a applique la remise uniquement avec des entiers en centimes et documente la regle d'arrondi.
+- Elle a cree une preuve automatique qui controle les totaux exacts avec et sans promotion, les champs historiques et le format d'erreur d'un code inconnu.
+- Elle a aligne le contrat OpenAPI, le README principal, le journal de decisions et les deux captures demandees.
+
+**Ce qu'on a du corriger, et pourquoi :**
+
+- Ajouter des colonnes de promotion a `orders` aurait exige une vraie migration, car `create_all` ne modifie pas les tables existantes. Une table de codes separee et le total final existant suffisent pour cette etape.
+- Verifier seulement que le total promotionnel est inferieur aurait pu laisser passer une remise appliquee deux fois. La preuve attend exactement `1780` puis `1602` centimes.
+- Une version 2 aurait duplique l'API sans necessite : l'ajout d'un champ de requete facultatif est compatible avec les clients existants.

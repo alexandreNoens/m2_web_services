@@ -51,6 +51,7 @@ class CreateOrderItem(ApiModel):
 class CreateOrderRequest(ApiModel):
     user_id: uuid.UUID = Field(alias="userId")
     items: list[CreateOrderItem] = Field(min_length=1)
+    promo_code: str | None = Field(default=None, alias="promoCode", min_length=1, max_length=64)
 
 
 class CreatePaymentRequest(ApiModel):

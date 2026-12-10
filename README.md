@@ -138,6 +138,19 @@ La boucle envoie 200 requetes depuis une meme adresse, compte les statuts `200`
 et `429`, affiche `Retry-After`, puis verifie qu'une autre adresse reste admise.
 La procedure est documentee dans [`preuves/etape_6`](preuves/etape_6/README.md).
 
+L'evolution compatible des codes promotionnels de l'etape 7 se verifie avec :
+
+```bash
+make -C preuves/etape_7 check
+make -C preuves/etape_7 without-promo
+make -C preuves/etape_7 with-promo
+```
+
+Les deux dernieres commandes affichent la meme commande sans puis avec
+`BIENVENUE10`. Le controle automatique verifie les totaux exacts, la forme de
+reponse historique et le refus d'un code inconnu. Les captures sont documentees
+dans [`preuves/etape_7`](preuves/etape_7/README.md).
+
 ## Arret
 
 Arreter le serveur Uvicorn avec `Ctrl+C`, puis PostgreSQL avec :
