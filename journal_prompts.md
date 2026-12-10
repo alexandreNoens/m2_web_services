@@ -194,3 +194,24 @@
 - Ajouter des colonnes de promotion a `orders` aurait exige une vraie migration, car `create_all` ne modifie pas les tables existantes. Une table de codes separee et le total final existant suffisent pour cette etape.
 - Verifier seulement que le total promotionnel est inferieur aurait pu laisser passer une remise appliquee deux fois. La preuve attend exactement `1780` puis `1602` centimes.
 - Une version 2 aurait duplique l'API sans necessite : l'ajout d'un champ de requete facultatif est compatible avec les clients existants.
+
+## Etape 8 - Filet de securite automatise
+
+**Ce qu'on a demande a l'IA :**
+> Implementer l'etape 8 de l'exercice avec au moins six tests automatiques et
+> les memes preuves et mises a jour Markdown que les etapes precedentes.
+
+**Ce qu'elle a bien fait :**
+
+- Elle a selectionne exactement six scenarios qui couvrent toutes les protections minimales demandees et deux regressions importantes supplementaires.
+- Elle a utilise la vraie application FastAPI et PostgreSQL au lieu de mocks qui auraient masque les effets en base.
+- Elle a verifie les corps, les listes de champs, les montants et les lignes SQL plutot que les seuls statuts HTTP.
+- Elle a rendu la suite deterministe en rejouant le seed et en nettoyant les paiements et commandes crees.
+- Elle a regroupe le demarrage de PostgreSQL et les six tests derriere une seule commande `make`.
+- Elle a produit une preuve verte et une preuve rouge obtenue apres le sabotage temporaire de la limite de pagination.
+
+**Ce qu'on a du corriger, et pourquoi :**
+
+- Tester le double paiement uniquement par l'egalite des reponses ne prouvait pas l'absence d'un second effet. Le test compte aussi les lignes dans `payments`.
+- Faire dependre les tests d'un serveur Uvicorn manuel aurait rendu la suite sensible au code deja charge et au limiteur en memoire. `TestClient` cree une application neuve dans le processus de test.
+- Le sabotage devait retirer une vraie protection sans affaiblir definitivement le projet. La limite a ete portee temporairement a 100 000 pour obtenir le test rouge, puis restauree a 100.

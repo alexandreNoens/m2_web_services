@@ -216,3 +216,18 @@ Alternatives ecartees:
 - Creer `/v2`, car aucun champ existant ne change de sens et le nouvel attribut est facultatif.
 - Coder `BIENVENUE10` directement dans la route, car une table permet d'activer ou desactiver les promotions sans modifier le code applicatif.
 - Ajouter des colonnes a `orders`, car le mecanisme actuel `create_all` ne migre pas une table existante et le resultat attendu est deja porte par `total_amount_cents`.
+
+## Etape 8
+
+### Six tests comme filet de securite
+
+- Les tests sont des integrations avec `TestClient` et la vraie base PostgreSQL. Ils exercent les routes, la serialisation, SQLAlchemy et les contraintes de base ensemble.
+- Une seule commande demarre PostgreSQL, rejoue le seed deterministe puis lance exactement six tests avec `pytest`.
+- Les protections prioritaires sont le paiement idempotent, la liste bornee, le profil sans fuite et l'erreur 404 imposes par le sujet. La page suivante et les codes promotionnels completent la couverture des evolutions les plus risquees.
+- Chaque test controle le corps, les champs ou les effets en base au-dela du statut HTTP. Le paiement verifie notamment une seule ligne en base apres trois rejeux.
+- La suite reinitialise la base au debut et nettoie ses creations afin de rester rejouable et independante d'un serveur Uvicorn local.
+
+Alternatives ecartees:
+- Six tests limites aux codes HTTP, car ils resteraient verts si un total, un secret ou un second paiement etait incorrect.
+- Des mocks ou SQLite, car ils ne prouveraient ni la contrainte d'unicite PostgreSQL ni les vrais effets persistants.
+- Reprendre tous les scripts `curl` comme tests, car une suite pytest fournit des assertions lisibles, un rapport unique et un echec localise.

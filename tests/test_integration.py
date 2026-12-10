@@ -1,0 +1,268 @@
+import json
+import uuid
+from datetime import datetime
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import delete, select
+
+from app import models
+from app.database import SessionLocal
+from app.main import app, rate_limit_buckets
+from app.seed import seed_database
+
+
+RESTAURANT_ID = "abedf6ef-f9d1-5e09-a215-9b8530374385"
+USER_ID = "c0717134-f8ba-57b2-a72a-2ea5ea7b14f3"
+MENU_ITEM_ID = "b7138268-6bcf-5175-804d-c83bd11cf13c"
+ORDER_ID = "4c637586-ea95-55b6-8910-b6254e8b2b8c"
+MISSING_ORDER_ID = "00000000-0000-0000-0000-000000000000"
+ORDER_SUMMARY_KEYS = {
+    "id",
+    "restaurantId",
+    "userId",
+    "status",
+    "totalAmountCents",
+    "currency",
+    "createdAt",
+}
+ORDER_KEYS = ORDER_SUMMARY_KEYS | {"items", "updatedAt"}
+
+
+@pytest.fixture(scope="session")
+def client():
+    seed_database()
+    rate_limit_buckets.clear()
+    with TestClient(app) as test_client:
+        yield test_client
+
+
+def parse_date(value: str) -> datetime:
+    parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    assert parsed.tzinfo is not None
+    return parsed
+
+
+def all_keys(value):
+    if isinstance(value, dict):
+        for key, child in value.items():
+            yield key
+            yield from all_keys(child)
+    elif isinstance(value, list):
+        for child in value:
+            yield from all_keys(child)
+
+
+def test_order_list_is_bounded_and_rejects_oversized_limit(client):
+    response = client.get("/v1/orders", params={"limit": 100})
+
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "application/json"
+    body = response.json()
+    assert set(body) == {"data", "nextCursor"}
+    assert len(body["data"]) == 100
+    assert isinstance(body["nextCursor"], str) and body["nextCursor"]
+    assert all(set(order) == ORDER_SUMMARY_KEYS for order in body["data"])
+    assert all(uuid.UUID(order["id"]) and order["currency"] == "EUR" for order in body["data"])
+
+    for requested_limit in (101, 100_000):
+        oversized = client.get("/v1/orders", params={"limit": requested_limit})
+        problem = oversized.json()
+        assert oversized.status_code == 422
+        assert oversized.headers["content-type"] == "application/problem+json"
+        assert set(problem) == {"type", "title", "status", "detail", "instance"}
+        assert problem["type"] == "https://miamzy.dev/errors/validation"
+        assert problem["status"] == 422
+        assert problem["instance"] == "/v1/orders"
+        assert "limit" in problem["detail"] and "100" in problem["detail"]
+        assert "data" not in problem
+
+
+def test_cursor_returns_a_distinct_ordered_next_page(client):
+    first = client.get("/v1/orders", params={"limit": 20})
+    first_body = first.json()
+    second = client.get(
+        "/v1/orders",
+        params={"limit": 20, "cursor": first_body["nextCursor"]},
+    )
+    second_body = second.json()
+
+    assert first.status_code == second.status_code == 200
+    assert set(first_body) == set(second_body) == {"data", "nextCursor"}
+    assert len(first_body["data"]) == len(second_body["data"]) == 20
+    first_ids = {order["id"] for order in first_body["data"]}
+    second_ids = {order["id"] for order in second_body["data"]}
+    assert first_ids.isdisjoint(second_ids)
+    orders = first_body["data"] + second_body["data"]
+    ordering = [
+        (parse_date(order["createdAt"]), uuid.UUID(order["id"]))
+        for order in orders
+    ]
+    assert ordering == sorted(ordering, reverse=True)
+    assert first_body["data"][0]["id"] == ORDER_ID
+
+
+def test_replayed_payment_has_one_database_effect(client):
+    idempotency_key = "step-8-double-payment"
+    headers = {"Idempotency-Key": idempotency_key}
+    payload = {"method": "card", "cardToken": "tok_step_8"}
+    with SessionLocal() as db:
+        seeded_order = db.get(models.Order, uuid.UUID(ORDER_ID))
+        original_status = seeded_order.status
+        original_updated_at = seeded_order.updated_at
+
+    try:
+        responses = [
+            client.post(f"/v1/orders/{ORDER_ID}/payments", headers=headers, json=payload)
+            for _ in range(3)
+        ]
+        bodies = [response.json() for response in responses]
+
+        assert all(response.status_code == 201 for response in responses)
+        assert bodies[0] == bodies[1] == bodies[2]
+        assert set(bodies[0]) == {
+            "id",
+            "orderId",
+            "amountCents",
+            "currency",
+            "method",
+            "status",
+            "paidAt",
+        }
+        assert uuid.UUID(bodies[0]["id"])
+        assert parse_date(bodies[0]["paidAt"])
+        assert bodies[0] | {"id": None, "paidAt": None} == {
+            "id": None,
+            "orderId": ORDER_ID,
+            "amountCents": 3195,
+            "currency": "EUR",
+            "method": "card",
+            "status": "succeeded",
+            "paidAt": None,
+        }
+
+        with SessionLocal() as db:
+            payments = list(
+                db.scalars(
+                    select(models.Payment).where(
+                        models.Payment.idempotency_key == idempotency_key
+                    )
+                )
+            )
+            order = db.get(models.Order, uuid.UUID(ORDER_ID))
+            assert len(payments) == 1
+            assert str(payments[0].id) == bodies[0]["id"]
+            assert payments[0].amount_cents == 3195
+            assert order.status == "paid"
+    finally:
+        with SessionLocal() as db:
+            db.execute(
+                delete(models.Payment).where(
+                    models.Payment.idempotency_key == idempotency_key
+                )
+            )
+            order = db.get(models.Order, uuid.UUID(ORDER_ID))
+            order.status = original_status
+            order.updated_at = original_updated_at
+            db.commit()
+
+
+def test_public_profile_and_order_do_not_leak_user_secrets(client):
+    with SessionLocal() as db:
+        user = db.get(models.User, uuid.UUID(USER_ID))
+        secrets = {user.email, user.phone, user.password_hash}
+        assert secrets == {
+            "user1@example.test",
+            "0600000001",
+            "$2b$12$demonstration-hash-not-a-real-password",
+        }
+
+    profile_response = client.get(f"/v1/users/{USER_ID}/profile")
+    order_response = client.get(f"/v1/orders/{ORDER_ID}")
+    profile = profile_response.json()
+    order = order_response.json()
+
+    assert profile_response.status_code == order_response.status_code == 200
+    assert set(profile) == {"id", "firstName", "lastName", "createdAt"}
+    assert profile["id"] == USER_ID
+    assert profile["firstName"] == "Prenom1"
+    assert profile["lastName"] == "Utilisateur1"
+    assert parse_date(profile["createdAt"])
+    assert order["userId"] == USER_ID and "user" not in order
+    forbidden_keys = {"email", "phone", "password", "passwordHash", "password_hash", "user"}
+    assert forbidden_keys.isdisjoint(all_keys(profile))
+    assert forbidden_keys.isdisjoint(all_keys(order))
+    serialized_responses = json.dumps([profile, order])
+    assert all(secret not in serialized_responses for secret in secrets)
+
+
+def test_missing_order_returns_the_exact_problem_document(client):
+    response = client.get(f"/v1/orders/{MISSING_ORDER_ID}")
+
+    assert response.status_code == 404
+    assert response.headers["content-type"] == "application/problem+json"
+    assert response.json() == {
+        "type": "about:blank",
+        "title": "Commande introuvable",
+        "status": 404,
+        "detail": "Aucune commande ne correspond a cet identifiant.",
+        "instance": f"/v1/orders/{MISSING_ORDER_ID}",
+    }
+    with SessionLocal() as db:
+        assert db.get(models.Order, uuid.UUID(MISSING_ORDER_ID)) is None
+
+
+def test_promotion_changes_only_the_total_and_preserves_v1_shape(client):
+    payload = {
+        "userId": USER_ID,
+        "items": [{"menuItemId": MENU_ITEM_ID, "quantity": 2}],
+    }
+    with SessionLocal() as db:
+        baseline_ids = set(db.scalars(select(models.Order.id)))
+
+    try:
+        without_promo = client.post(f"/v1/restaurants/{RESTAURANT_ID}/orders", json=payload)
+        with_promo = client.post(
+            f"/v1/restaurants/{RESTAURANT_ID}/orders",
+            json=payload | {"promoCode": "BIENVENUE10"},
+        )
+        bodies = [without_promo.json(), with_promo.json()]
+        response_ids = [uuid.UUID(body["id"]) for body in bodies]
+
+        assert without_promo.status_code == with_promo.status_code == 201
+        assert all(set(body) == ORDER_KEYS for body in bodies)
+        assert response_ids[0] != response_ids[1]
+        assert [body["totalAmountCents"] for body in bodies] == [1780, 1602]
+        assert bodies[0]["totalAmountCents"] - bodies[1]["totalAmountCents"] == 178
+        for body in bodies:
+            assert body["restaurantId"] == RESTAURANT_ID
+            assert body["userId"] == USER_ID
+            assert body["status"] == "pending_payment"
+            assert body["currency"] == "EUR"
+            assert body["createdAt"] == body["updatedAt"]
+            assert body["items"] == [
+                {
+                    "menuItemId": MENU_ITEM_ID,
+                    "name": "Burger classique",
+                    "quantity": 2,
+                    "unitPriceCents": 890,
+                }
+            ]
+            assert "promoCode" not in body
+
+        with SessionLocal() as db:
+            totals = list(
+                db.scalars(
+                    select(models.Order.total_amount_cents)
+                    .where(models.Order.id.in_(response_ids))
+                    .order_by(models.Order.total_amount_cents.desc())
+                )
+            )
+            assert totals == [1780, 1602]
+    finally:
+        with SessionLocal() as db:
+            created_ids = set(db.scalars(select(models.Order.id))) - baseline_ids
+            if created_ids:
+                db.execute(delete(models.OrderItem).where(models.OrderItem.order_id.in_(created_ids)))
+                db.execute(delete(models.Order).where(models.Order.id.in_(created_ids)))
+                db.commit()
