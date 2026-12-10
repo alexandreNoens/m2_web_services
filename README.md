@@ -116,6 +116,17 @@ table `payments`, testent une cle differente et verifient le refus d'une requete
 sans cle. La procedure de capture est documentee dans
 [`preuves/etape_4`](preuves/etape_4/README.md).
 
+La protection des donnees utilisateur de l'etape 5 se verifie avec :
+
+```bash
+make -C preuves/etape_5 check
+make -C preuves/etape_5 show-proof
+```
+
+La seconde commande affiche cote a cote les champs et un utilisateur en base,
+le profil public et une commande. La procedure est documentee dans
+[`preuves/etape_5`](preuves/etape_5/README.md).
+
 ## Arret
 
 Arreter le serveur Uvicorn avec `Ctrl+C`, puis PostgreSQL avec :
