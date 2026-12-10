@@ -2,7 +2,11 @@ import base64
 import hashlib
 import json
 import logging
+import math
+import threading
+import time
 import uuid
+from collections import deque
 from datetime import datetime, timezone
 
 from fastapi import Depends, FastAPI, Header, Query, Request
@@ -21,6 +25,10 @@ app = FastAPI(title="Miamzy API", version="1.0.0")
 logger = logging.getLogger(__name__)
 DEFAULT_ORDER_PAGE_SIZE = 20
 MAX_ORDER_PAGE_SIZE = 100
+RATE_LIMIT_REQUESTS = 100
+RATE_LIMIT_WINDOW_SECONDS = 60
+rate_limit_buckets: dict[str, deque[float]] = {}
+rate_limit_lock = threading.Lock()
 
 
 class ApiProblem(Exception):
@@ -44,6 +52,42 @@ def problem_response(request: Request, status: int, title: str, detail: str, pro
         content=body.model_dump(mode="json", by_alias=True),
         media_type="application/problem+json",
     )
+
+
+@app.middleware("http")
+async def rate_limit(request: Request, call_next):
+    if not request.url.path.startswith("/v1/"):
+        return await call_next(request)
+
+    client_ip = request.client.host if request.client else "unknown"
+    now = time.monotonic()
+    window_start = now - RATE_LIMIT_WINDOW_SECONDS
+
+    with rate_limit_lock:
+        bucket = rate_limit_buckets.setdefault(client_ip, deque())
+        while bucket and bucket[0] <= window_start:
+            bucket.popleft()
+
+        if len(bucket) >= RATE_LIMIT_REQUESTS:
+            retry_after = max(1, math.ceil(bucket[0] + RATE_LIMIT_WINDOW_SECONDS - now))
+            response = problem_response(
+                request,
+                429,
+                "Trop de requetes",
+                f"Limite de {RATE_LIMIT_REQUESTS} requetes par {RATE_LIMIT_WINDOW_SECONDS} secondes depassee. Reessayez dans {retry_after} secondes.",
+            )
+            response.headers["Retry-After"] = str(retry_after)
+            response.headers["X-RateLimit-Limit"] = str(RATE_LIMIT_REQUESTS)
+            response.headers["X-RateLimit-Remaining"] = "0"
+            return response
+
+        bucket.append(now)
+        remaining = RATE_LIMIT_REQUESTS - len(bucket)
+
+    response = await call_next(request)
+    response.headers["X-RateLimit-Limit"] = str(RATE_LIMIT_REQUESTS)
+    response.headers["X-RateLimit-Remaining"] = str(remaining)
+    return response
 
 
 @app.exception_handler(ApiProblem)

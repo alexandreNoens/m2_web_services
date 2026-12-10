@@ -152,3 +152,24 @@
 
 - Le schema de reponse FastAPI filtrait deja les champs sensibles, mais la route chargeait toutes les colonnes du modele ORM. La selection explicite reduit les donnees manipulees et garantit qu'une future colonne ne sortira pas automatiquement.
 - Une preuve portant uniquement sur le profil ne couvrait pas la consigne concernant les autres routes. Le controle inspecte donc aussi une commande.
+
+## Etape 6 - Limitation du trafic et preuves
+
+**Ce qu'on a demande a l'IA :**
+> Implementer l'etape 6 et produire dans `preuves/` une validation
+> identique aux etapes precedentes, sans realiser la capture d'ecran.
+
+**Ce qu'elle a bien fait :**
+
+- Elle a place la limitation dans un middleware execute avant les routes et l'acces a PostgreSQL.
+- Elle a limite chaque adresse IP a 100 requetes sur 60 secondes sans bloquer les autres adresses.
+- Elle a renvoye une erreur `429 application/problem+json` avec un header `Retry-After` et un detail indiquant le delai.
+- Elle a ajoute la reponse `429` au contrat OpenAPI et documente le passage a un compteur Redis partage pour trois serveurs.
+- Elle a cree une boucle rejouable de 200 requetes qui compte automatiquement les reponses `200` et `429`, puis controle un second client.
+- Elle a valide la nouvelle preuve et rejoue les controles des etapes 1 a 4 sans regression.
+
+**Ce qu'on a du corriger, et pourquoi :**
+
+- Utiliser `X-Forwarded-For` pour simuler deux clients aurait permis a un appelant de contourner la limite si ce header etait accepte sans proxy de confiance. La preuve utilise donc deux adresses loopback sources distinctes.
+- Un controle place dans chaque route aurait duplique la logique et aurait pu acceder a la base avant le refus. Le middleware retourne directement la reponse sans appeler la route lorsque le quota est atteint.
+- Un compteur en memoire ne serait pas coherent entre trois instances. Ce choix est conserve pour l'exercice mono-instance, avec Redis documente comme solution pour un deploiement distribue.
