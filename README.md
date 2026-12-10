@@ -7,7 +7,8 @@ couvre les cinq besoins suivants :
 - consulter une commande ;
 - creer une commande dans un restaurant ;
 - payer une commande avec une cle d'idempotence ;
-- consulter le profil public d'un utilisateur.
+- consulter le profil public d'un utilisateur ;
+- enregistrer et lire la position courante d'un livreur.
 
 Le contrat de l'API se trouve dans [`openapi.yml`](openapi.yml). Toutes les
 routes sont versionnees sous `/v1`, les prix sont exprimes en centimes d'euro et
@@ -162,6 +163,18 @@ sur la pagination, le double paiement, les donnees privees, les erreurs et les
 codes promotionnels. L'API Uvicorn n'a pas besoin d'etre lancee pour ces tests.
 La procedure et le sabotage volontaire sont documentes dans
 [`preuves/etape_8`](preuves/etape_8/README.md).
+
+La simulation de deux livreurs de l'etape 9 se lance avec :
+
+```bash
+make -C preuves/etape_9 check
+make -C preuves/etape_9 two-couriers
+```
+
+La preuve envoie 50 positions pour un premier livreur, controle les reponses
+`429`, puis verifie qu'un second livreur peut toujours enregistrer et lire sa
+position. Elle demarre une instance Uvicorn dediee afin de rester rejouable. La
+procedure est documentee dans [`preuves/etape_9`](preuves/etape_9/README.md).
 
 ## Arret
 

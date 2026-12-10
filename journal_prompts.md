@@ -215,3 +215,24 @@
 - Tester le double paiement uniquement par l'egalite des reponses ne prouvait pas l'absence d'un second effet. Le test compte aussi les lignes dans `payments`.
 - Faire dependre les tests d'un serveur Uvicorn manuel aurait rendu la suite sensible au code deja charge et au limiteur en memoire. `TestClient` cree une application neuve dans le processus de test.
 - Le sabotage devait retirer une vraie protection sans affaiblir definitivement le projet. La limite a ete portee temporairement a 100 000 pour obtenir le test rouge, puis restauree a 100.
+
+## Etape 9 - Position du livreur
+
+**Ce qu'on a demande a l'IA :**
+> Implementer l'etape 9 de `exo.md` avec le meme rendu que les branches
+> precedentes, sur une branche `step-9`, et preparer la preuve sans capture.
+
+**Ce qu'elle a bien fait :**
+
+- Elle a compare les branches precedentes avant de reprendre leurs conventions de code, de documentation et de preuve.
+- Elle a modelise la position courante comme une ressource remplacee avec `PUT` et lue avec `GET`.
+- Elle a conserve une seule position par livreur et valide les bornes geographiques dans l'API comme dans PostgreSQL.
+- Elle a ajoute un quota glissant independant de 30 positions par minute pour chaque livreur.
+- Elle a produit une demonstration rejouable avec 50 envois pour un livreur et un second livreur qui reste admis.
+- Elle a aligne l'implementation, le contrat OpenAPI, le README et le journal de decisions.
+
+**Ce qu'on a du corriger, et pourquoi :**
+
+- Reutiliser uniquement la limite globale par adresse IP aurait ralenti ensemble deux livreurs derriere la meme adresse. Un compteur dedie utilise donc `courierId`.
+- Conserver toutes les positions aurait ajoute une table d'historique inutile au resultat attendu. La cle primaire `courier_id` garantit une seule position courante.
+- Une preuve dependant d'un compteur deja utilise aurait ete difficile a rejouer. Le Makefile lance sa propre instance Uvicorn pour repartir avec des compteurs vides.

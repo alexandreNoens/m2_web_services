@@ -13,6 +13,7 @@ RESTAURANT_COUNT = 20
 USER_COUNT = 100
 ORDER_COUNT = 5_000
 MENU_ITEMS_PER_RESTAURANT = 5
+COURIER_COUNT = 2
 
 
 def stable_uuid(resource: str, number: int) -> uuid.UUID:
@@ -63,6 +64,10 @@ def seed_database():
     promo_codes = [
         models.PromoCode(code="BIENVENUE10", discount_percent=10, is_active=True),
     ]
+    couriers = [
+        models.Courier(id=stable_uuid("courier", index), name=f"Livreur Miamzy {index}")
+        for index in range(1, COURIER_COUNT + 1)
+    ]
 
     orders = []
     for index in range(1, ORDER_COUNT + 1):
@@ -100,6 +105,8 @@ def seed_database():
             models.Payment,
             models.OrderItem,
             models.Order,
+            models.CourierLocation,
+            models.Courier,
             models.PromoCode,
             models.MenuItem,
             models.Restaurant,
@@ -108,6 +115,7 @@ def seed_database():
             db.execute(delete(model))
         db.add_all(users)
         db.add_all(restaurants)
+        db.add_all(couriers)
         db.add_all(promo_codes)
         db.flush()
         db.add_all(menu_items)
@@ -120,6 +128,8 @@ def seed_database():
     print(f"Article de test: {stable_uuid('menu-item', 1)}")
     print(f"Utilisateur de test: {stable_uuid('user', 1)}")
     print(f"Commande de test: {stable_uuid('order', 1)}")
+    print(f"Livreur de test 1: {stable_uuid('courier', 1)}")
+    print(f"Livreur de test 2: {stable_uuid('courier', 2)}")
     print("Code promotionnel de test: BIENVENUE10 (-10 %)")
 
 
