@@ -31,6 +31,8 @@ nombre de reponses par statut, les headers utiles et le corps de la reponse
 `429`, puis le statut obtenu par un second client. La capture n'est pas generee
 automatiquement.
 
+![Un compteur à l'entrée](compteur_a_l'entree.png)
+
 ## Absence d'acces a la base
 
 Le middleware de limitation est place avant l'appel `call_next`. Lorsqu'une
