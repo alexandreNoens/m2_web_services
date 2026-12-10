@@ -161,6 +161,14 @@ make -C preuves/etape_8 check
 La commande démarre PostgreSQL, rejoue le seed et exécute six tests d'intégration
 sur la pagination, le double paiement, les données privées, les erreurs et les
 codes promotionnels. L'API Uvicorn n'a pas besoin d'être lancée pour ces tests.
+Pour lancer directement le fichier de tests depuis la racine du projet :
+
+```bash
+docker compose up -d --wait postgres
+DATABASE_URL=postgresql+psycopg://miamzy:miamzy@localhost:5432/miamzy \
+  .venv/bin/python -m pytest -v --disable-warnings tests/test_integration.py
+```
+
 La procédure et le sabotage volontaire sont documentés dans
 [`preuves/etape_8`](preuves/etape_8/README.md).
 
