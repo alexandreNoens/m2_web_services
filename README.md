@@ -63,6 +63,8 @@ interactive sur `http://localhost:8000/docs`.
 
 ## Tester les routes
 
+### Étape 1 — Routes principales
+
 Les commandes de vérification de l'étape 1 sont regroupées dans un `Makefile` :
 
 ```bash
@@ -78,6 +80,8 @@ make -C preuves/etape_1 get-profile
 Les captures et les sorties textuelles correspondantes sont disponibles dans
 [`preuves/etape_1`](preuves/etape_1/README.md).
 
+### Étape 2 — Scénarios d'erreur
+
 Les trois scénarios d'erreur de l'étape 2 peuvent être vérifiés avec :
 
 ```bash
@@ -89,6 +93,8 @@ make -C preuves/etape_2 invalid-json
 
 Les emplacements des captures correspondantes sont préparés dans
 [`preuves/etape_2`](preuves/etape_2/README.md).
+
+### Étape 3 — Pagination
 
 La pagination bornée et la lecture d'une page suivante de l'étape 3 se vérifient avec :
 
@@ -102,6 +108,8 @@ make -C preuves/etape_3 explain
 
 La requête SQL, son plan d'exécution et la procédure de capture sont documentés
 dans [`preuves/etape_3`](preuves/etape_3/README.md).
+
+### Étape 4 — Idempotence des paiements
 
 L'idempotence des paiements de l'étape 4 se vérifie avec :
 
@@ -117,6 +125,8 @@ table `payments`, testent une clé différente et vérifient le refus d'une requ
 sans clé. La procédure de capture est documentée dans
 [`preuves/etape_4`](preuves/etape_4/README.md).
 
+### Étape 5 — Protection des données utilisateur
+
 La protection des données utilisateur de l'étape 5 se vérifie avec :
 
 ```bash
@@ -128,6 +138,8 @@ La seconde commande affiche côte à côte les champs et un utilisateur en base,
 le profil public et une commande. La procédure est documentée dans
 [`preuves/etape_5`](preuves/etape_5/README.md).
 
+### Étape 6 — Limitation du trafic
+
 La limitation du trafic de l'étape 6 se vérifie avec :
 
 ```bash
@@ -138,6 +150,8 @@ make -C preuves/etape_6 rate-limit
 La boucle envoie 200 requêtes depuis une même adresse, compte les statuts `200`
 et `429`, affiche `Retry-After`, puis vérifié qu'une autre adresse reste admise.
 La procédure est documentée dans [`preuves/etape_6`](preuves/etape_6/README.md).
+
+### Étape 7 — Codes promotionnels
 
 L'évolution compatible des codes promotionnels de l'étape 7 se vérifie avec :
 
@@ -151,6 +165,8 @@ Les deux dernières commandes affichent la même commande sans puis avec
 `BIENVENUE10`. Le contrôle automatique vérifie les totaux exacts, la forme de
 réponse historique et le refus d'un code inconnu. Les captures sont documentées
 dans [`preuves/etape_7`](preuves/etape_7/README.md).
+
+### Étape 8 — Tests d'intégration automatisés
 
 Le filet de sécurité automatisé de l'étape 8 se lance avec une seule commande :
 
@@ -171,6 +187,8 @@ DATABASE_URL=postgresql+psycopg://miamzy:miamzy@localhost:5432/miamzy \
 
 La procédure et le sabotage volontaire sont documentés dans
 [`preuves/etape_8`](preuves/etape_8/README.md).
+
+### Étape 9 — Simulation de deux livreurs
 
 La simulation de deux livreurs de l'étape 9 se lance avec :
 
