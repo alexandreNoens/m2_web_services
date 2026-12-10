@@ -227,6 +227,17 @@ def create_order(
             )
         )
 
+    if request.promo_code is not None:
+        promo_code = db.get(models.PromoCode, request.promo_code)
+        if promo_code is None or not promo_code.is_active:
+            raise ApiProblem(
+                422,
+                "Code promotionnel invalide",
+                "Ce code promotionnel est inconnu ou inactif.",
+            )
+        discount_cents = total * promo_code.discount_percent // 100
+        total -= discount_cents
+
     now = datetime.now(timezone.utc)
     order = models.Order(
         id=uuid.uuid4(),

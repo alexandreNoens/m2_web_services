@@ -60,6 +60,10 @@ def seed_database():
                 )
             )
 
+    promo_codes = [
+        models.PromoCode(code="BIENVENUE10", discount_percent=10, is_active=True),
+    ]
+
     orders = []
     for index in range(1, ORDER_COUNT + 1):
         restaurant_index = (index - 1) % RESTAURANT_COUNT
@@ -96,6 +100,7 @@ def seed_database():
             models.Payment,
             models.OrderItem,
             models.Order,
+            models.PromoCode,
             models.MenuItem,
             models.Restaurant,
             models.User,
@@ -103,6 +108,7 @@ def seed_database():
             db.execute(delete(model))
         db.add_all(users)
         db.add_all(restaurants)
+        db.add_all(promo_codes)
         db.flush()
         db.add_all(menu_items)
         db.flush()
@@ -114,6 +120,7 @@ def seed_database():
     print(f"Article de test: {stable_uuid('menu-item', 1)}")
     print(f"Utilisateur de test: {stable_uuid('user', 1)}")
     print(f"Commande de test: {stable_uuid('order', 1)}")
+    print("Code promotionnel de test: BIENVENUE10 (-10 %)")
 
 
 if __name__ == "__main__":

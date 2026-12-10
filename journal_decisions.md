@@ -200,3 +200,19 @@ Alternatives ecartees:
 - Compter par utilisateur ou cle d'API, car aucune authentification n'existe encore.
 - Effectuer le controle dans chaque route, car cela dupliquerait le code et risquerait de laisser certaines routes sans protection.
 - Effectuer le controle apres l'acces a la base, car les requetes refusees consommeraient inutilement des connexions et du temps SQL.
+
+## Etape 7
+
+### Evolution compatible pour les codes promotionnels
+
+- Le corps existant de creation de commande accepte un nouveau champ facultatif `promoCode`. Les champs, routes et reponses existants ne sont ni renommes ni supprimes.
+- Cette evolution est additive et non cassante : les applications installees qui n'envoient pas `promoCode` obtiennent exactement le meme calcul et la meme reponse. La route reste donc en version `/v1` et une version 2 n'est pas necessaire.
+- Les codes sont conserves dans la table dediee `promo_codes`. Une contrainte borne leur pourcentage entre 0 et 100. Le seed fournit le code actif `BIENVENUE10`, qui applique une remise de 10 %.
+- Le serveur calcule d'abord le sous-total depuis les prix en base, puis la remise en centimes entiers avec `sous_total * pourcentage // 100`. La division entiere arrondit la remise au centime inferieur et aucun nombre flottant n'est utilise.
+- Un code inconnu ou inactif est refuse en `422 application/problem+json`. Le paiement reutilise ensuite le total final deja enregistre sur la commande et n'applique pas une seconde remise.
+
+Alternatives ecartees:
+- Rendre `promoCode` obligatoire, car cela casserait les anciennes applications.
+- Creer `/v2`, car aucun champ existant ne change de sens et le nouvel attribut est facultatif.
+- Coder `BIENVENUE10` directement dans la route, car une table permet d'activer ou desactiver les promotions sans modifier le code applicatif.
+- Ajouter des colonnes a `orders`, car le mecanisme actuel `create_all` ne migre pas une table existante et le resultat attendu est deja porte par `total_amount_cents`.
