@@ -151,6 +151,18 @@ Les deux dernieres commandes affichent la meme commande sans puis avec
 reponse historique et le refus d'un code inconnu. Les captures sont documentees
 dans [`preuves/etape_7`](preuves/etape_7/README.md).
 
+Le filet de securite automatise de l'etape 8 se lance avec une seule commande :
+
+```bash
+make -C preuves/etape_8 check
+```
+
+La commande demarre PostgreSQL, rejoue le seed et execute six tests d'integration
+sur la pagination, le double paiement, les donnees privees, les erreurs et les
+codes promotionnels. L'API Uvicorn n'a pas besoin d'etre lancee pour ces tests.
+La procedure et le sabotage volontaire sont documentes dans
+[`preuves/etape_8`](preuves/etape_8/README.md).
+
 ## Arret
 
 Arreter le serveur Uvicorn avec `Ctrl+C`, puis PostgreSQL avec :
