@@ -327,6 +327,22 @@ make -C preuves/bloc2/etape_6 proof
 La série des six essais et le refus du bon mot de passe sont documentés dans
 [`preuves/bloc2/etape_6`](preuves/bloc2/etape_6/README.md).
 
+### Bloc 2 — Étape 7 : validation stricte des écritures
+
+Les corps JSON d'écriture sont des listes blanches : un champ inattendu, comme
+`status`, est refusé en `422`. Les quantités de commande doivent être comprises
+entre 1 et 100. Un ancien `unitPriceCents` envoyé dans une ligne est ignoré ;
+le prix et le total restent calculés depuis le menu en base.
+
+```bash
+make -C preuves/bloc2/etape_7 check
+make -C preuves/bloc2/etape_7 proof
+```
+
+La preuve rejoue les quatre cas demandés sans afficher de jeton ni de mot de
+passe. Elle est documentée dans
+[`preuves/bloc2/etape_7`](preuves/bloc2/etape_7/README.md).
+
 ## Arrêt
 
 Arrêter le serveur Uvicorn avec `Ctrl+C`, puis PostgreSQL avec :

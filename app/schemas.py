@@ -45,12 +45,14 @@ class OrderListResponse(ApiModel):
 
 class CreateOrderItem(ApiModel):
     menu_item_id: uuid.UUID = Field(alias="menuItemId")
-    quantity: int = Field(ge=1)
+    quantity: int = Field(ge=1, le=100)
+    # Kept solely to ignore legacy client-side prices; the server reads its own price.
+    unit_price_cents: int | None = Field(default=None, alias="unitPriceCents", ge=0)
 
 
 class CreateOrderRequest(ApiModel):
     user_id: uuid.UUID = Field(alias="userId")
-    items: list[CreateOrderItem] = Field(min_length=1)
+    items: list[CreateOrderItem] = Field(min_length=1, max_length=100)
     promo_code: str | None = Field(default=None, alias="promoCode", min_length=1, max_length=64)
 
 

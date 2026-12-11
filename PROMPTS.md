@@ -346,3 +346,24 @@
 **Corrections humaines éventuelles :**
 
 - Aucune à ce stade.
+
+## Bloc 2 — Étape 7 : Validation stricte des écritures
+
+**Ce qu'on a demandé à l'IA :**
+> Faire l'étape 7 du bloc 2 : appliquer une liste blanche aux écritures,
+> contrôler les valeurs, empêcher le client de choisir un statut, un rôle ou un
+> prix, puis produire les tests, preuves et documentation.
+
+**Ce qu'elle a réalisé :**
+
+- Elle a conservé le refus des propriétés inconnues dans les schémas Pydantic
+  et l'a rendu explicite dans le contrat OpenAPI.
+- Elle a borné les quantités et le nombre de lignes d'une commande.
+- Elle a vérifié qu'un statut non autorisé est refusé, qu'une quantité négative
+  retourne `422` et qu'un prix client ne remplace jamais le prix du menu.
+- Elle a ajouté une preuve Make rejouable, le test d'intégration, le journal de
+  décisions et la documentation de l'étape.
+
+**Corrections humaines éventuelles :**
+
+- Aucune à ce stade.

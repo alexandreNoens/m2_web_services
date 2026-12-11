@@ -372,3 +372,19 @@ Alternatives écartées:
   annuler le blocage.
 - Réinitialiser le compteur dès le cinquième échec, car cela laisserait
   immédiatement repartir une nouvelle série d'essais.
+
+## Bloc 2 — Étape 7 : Validation stricte des écritures
+
+- Tous les schémas de requête d'écriture héritent de `ApiModel`, qui refuse les
+  propriétés non prévues. Une tentative d'envoyer un statut de commande ou un
+  montant total est donc refusée en `422` avant la route métier.
+- Une commande contient entre 1 et 100 lignes et chaque quantité est comprise
+  entre 1 et 100. Ces limites évitent un panier vide, négatif ou
+  déraisonnablement volumineux.
+- `unitPriceCents` reste accepté dans une ligne de commande pour tolérer les
+  anciens clients qui calculaient un prix localement, mais sa valeur est ignorée.
+  Le prix affiché, le total, la devise et le statut sont toujours produits par
+  le serveur à partir du menu et des règles métier.
+- Le champ `role` de l'inscription est accepté uniquement pour démontrer qu'il
+  est ignoré : la route crée systématiquement un `client`. Aucune route cliente
+  ne permet de définir un rôle.

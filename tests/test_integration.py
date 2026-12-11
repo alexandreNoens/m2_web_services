@@ -419,6 +419,52 @@ def test_order_creation_uses_the_verified_jwt_identity(client):
                 db.commit()
 
 
+def test_order_writes_reject_invalid_fields_and_ignore_client_price(client):
+    baseline_ids = set()
+    with SessionLocal() as db:
+        baseline_ids = set(db.scalars(select(models.Order.id)))
+
+    try:
+        negative_quantity = client.post(
+            f"/v1/restaurants/{RESTAURANT_ID}/orders",
+            json={"userId": USER_ID, "items": [{"menuItemId": MENU_ITEM_ID, "quantity": -1}]},
+        )
+        invalid_status = client.post(
+            f"/v1/restaurants/{RESTAURANT_ID}/orders",
+            json={
+                "userId": USER_ID,
+                "status": "delivered",
+                "items": [{"menuItemId": MENU_ITEM_ID, "quantity": 1}],
+            },
+        )
+        client_price = client.post(
+            f"/v1/restaurants/{RESTAURANT_ID}/orders",
+            json={
+                "userId": USER_ID,
+                "items": [
+                    {"menuItemId": MENU_ITEM_ID, "quantity": 2, "unitPriceCents": 1}
+                ],
+            },
+        )
+
+        assert negative_quantity.status_code == invalid_status.status_code == 422
+        assert client_price.status_code == 201
+        assert client_price.json()["status"] == "pending_payment"
+        assert client_price.json()["totalAmountCents"] == 1780
+        assert client_price.json()["items"][0]["unitPriceCents"] == 890
+        with SessionLocal() as db:
+            assert set(db.scalars(select(models.Order.id))) == baseline_ids | {
+                uuid.UUID(client_price.json()["id"])
+            }
+    finally:
+        with SessionLocal() as db:
+            created_ids = set(db.scalars(select(models.Order.id))) - baseline_ids
+            if created_ids:
+                db.execute(delete(models.OrderItem).where(models.OrderItem.order_id.in_(created_ids)))
+                db.execute(delete(models.Order).where(models.Order.id.in_(created_ids)))
+                db.commit()
+
+
 def test_registration_forces_client_role_and_never_exposes_password(client):
     email = f"registration-{uuid.uuid4()}@example.test"
     payload = {
