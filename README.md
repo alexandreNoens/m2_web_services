@@ -395,6 +395,24 @@ Git sans révéler de secret. La rotation de l'ancienne clé historique est
 documentée dans [`DECISIONS.md`](DECISIONS.md) et la sortie est disponible dans
 [`preuves/bloc2/etape_9`](preuves/bloc2/etape_9/README.md).
 
+### Bloc 2 — Étape 10 : jeton partenaire limité
+
+Un administrateur crée un accès partenaire nommé, limité en lecture aux commandes
+d'un seul restaurant. Le JWT porte le scope `orders:read`, l'identifiant du
+restaurant et un identifiant d'accès (`jti`) contrôlé en base à chaque lecture.
+Le jeton partenaire ne peut ni créer ni payer une commande. La révocation de cet
+identifiant retire immédiatement l'accès sans affecter les autres partenaires.
+
+```bash
+make -C preuves/bloc2/etape_10 check
+make -C preuves/bloc2/etape_10 proof
+```
+
+La preuve crée un jeton sans l'afficher, contrôle la lecture autorisée, les
+refus d'écriture et d'accès à un autre restaurant, puis vérifie la révocation.
+Les sorties sont disponibles dans
+[`preuves/bloc2/etape_10`](preuves/bloc2/etape_10/README.md).
+
 ## Arrêt
 
 Arrêter le serveur Uvicorn avec `Ctrl+C`, puis PostgreSQL avec :

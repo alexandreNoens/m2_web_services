@@ -56,6 +56,17 @@ class PromoCode(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
 
 
+class PartnerAccess(Base):
+    __tablename__ = "partner_accesses"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(150))
+    restaurant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("restaurants.id"), index=True)
+    created_by_user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class Courier(Base):
     __tablename__ = "couriers"
 

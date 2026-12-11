@@ -184,6 +184,93 @@ paths:
         '422':
           $ref: '#/components/responses/ValidationError'
 
+  /v1/admin/partner-accesses:
+    post:
+      tags: [Authentication]
+      summary: Emettre un jeton partenaire limite a un restaurant
+      description: Reserve a l'administrateur. Le jeton est en lecture seule et peut etre revoque individuellement.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePartnerAccessRequest'
+      responses:
+        '201':
+          description: Acces partenaire cree et jeton emis
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerAccessToken'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /v1/admin/partner-accesses/{accessId}:
+    delete:
+      tags: [Authentication]
+      summary: Revoquer un acces partenaire
+      parameters:
+        - in: path
+          name: accessId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Acces partenaire revoque
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /v1/partner/restaurants/{restaurantId}/orders:
+    get:
+      tags: [Orders]
+      summary: Lister les commandes d'un restaurant partenaire
+      description: Requiert un jeton partenaire orders:read limite au restaurant du chemin.
+      parameters:
+        - in: path
+          name: restaurantId
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: limit
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - in: query
+          name: cursor
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Commandes du seul restaurant autorise
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
   /v1/orders/{orderId}/delivery:
     patch:
       tags: [Orders]
@@ -506,6 +593,30 @@ components:
         expiresIn:
           type: integer
           maximum: 900
+    CreatePartnerAccessRequest:
+      type: object
+      additionalProperties: false
+      required: [name, restaurantId]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        restaurantId:
+          type: string
+          format: uuid
+    PartnerAccessToken:
+      allOf:
+        - $ref: '#/components/schemas/AccessToken'
+        - type: object
+          required: [partnerAccessId, restaurantId]
+          properties:
+            partnerAccessId:
+              type: string
+              format: uuid
+            restaurantId:
+              type: string
+              format: uuid
     Problem:
       type: object
       required: [title, status, detail]

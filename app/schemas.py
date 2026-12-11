@@ -105,6 +105,16 @@ class AccessToken(ApiModel):
     expires_in: int = Field(alias="expiresIn")
 
 
+class CreatePartnerAccessRequest(ApiModel):
+    name: str = Field(min_length=1, max_length=150)
+    restaurant_id: uuid.UUID = Field(alias="restaurantId")
+
+
+class PartnerAccessToken(AccessToken):
+    partner_access_id: uuid.UUID = Field(alias="partnerAccessId")
+    restaurant_id: uuid.UUID = Field(alias="restaurantId")
+
+
 class RegisteredUser(ApiModel):
     id: uuid.UUID
     first_name: str = Field(alias="firstName")

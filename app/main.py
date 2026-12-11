@@ -258,6 +258,23 @@ def require_roles(*allowed_roles: str):
     return check_role
 
 
+def require_partner_access(
+    current_user: dict = Depends(require_authenticated_user),
+    db: Session = Depends(get_db),
+) -> models.PartnerAccess:
+    if current_user.get("role") != "partner" or current_user.get("scope") != "orders:read":
+        raise ApiProblem(403, "Acces interdit", "Ce jeton ne donne pas acces aux commandes partenaire.")
+    try:
+        access_id = uuid.UUID(current_user["jti"])
+        restaurant_id = uuid.UUID(current_user["restaurantId"])
+    except (KeyError, ValueError):
+        raise ApiProblem(403, "Acces interdit", "Ce jeton partenaire est invalide.")
+    access = db.get(models.PartnerAccess, access_id)
+    if access is None or access.revoked_at is not None or access.restaurant_id != restaurant_id:
+        raise ApiProblem(403, "Acces interdit", "Ce jeton partenaire est revoque ou invalide.")
+    return access
+
+
 @app.post(
     "/v1/auth/register",
     response_model=schemas.RegisteredUser,
@@ -347,6 +364,99 @@ def search_restaurants(
             .where(models.Restaurant.name.ilike(f"%{q}%"))
             .order_by(models.Restaurant.name)
         )
+    )
+
+
+@app.post(
+    "/v1/admin/partner-accesses",
+    response_model=schemas.PartnerAccessToken,
+    response_model_by_alias=True,
+    status_code=201,
+)
+def create_partner_access(
+    request: schemas.CreatePartnerAccessRequest,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_roles("admin")),
+):
+    if db.get(models.Restaurant, request.restaurant_id) is None:
+        raise ApiProblem(404, "Restaurant introuvable", "Aucun restaurant ne correspond a cet identifiant.")
+    now = datetime.now(timezone.utc)
+    access = models.PartnerAccess(
+        id=uuid.uuid4(),
+        name=request.name.strip(),
+        restaurant_id=request.restaurant_id,
+        created_by_user_id=current_user_id(current_user),
+        created_at=now,
+    )
+    db.add(access)
+    db.commit()
+    expires_at = now + timedelta(seconds=JWT_EXPIRATION_SECONDS)
+    token = jwt.encode(
+        {
+            "sub": str(access.id),
+            "role": "partner",
+            "scope": "orders:read",
+            "restaurantId": str(access.restaurant_id),
+            "jti": str(access.id),
+            "iat": now,
+            "exp": expires_at,
+        },
+        JWT_SECRET,
+        algorithm=JWT_ALGORITHM,
+    )
+    return schemas.PartnerAccessToken(
+        partner_access_id=access.id,
+        restaurant_id=access.restaurant_id,
+        access_token=token,
+        token_type="Bearer",
+        expires_in=JWT_EXPIRATION_SECONDS,
+    )
+
+
+@app.delete("/v1/admin/partner-accesses/{access_id}", status_code=204)
+def revoke_partner_access(
+    access_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_roles("admin")),
+):
+    access = db.get(models.PartnerAccess, access_id)
+    if access is None:
+        raise ApiProblem(404, "Acces partenaire introuvable", "Aucun acces partenaire ne correspond a cet identifiant.")
+    if access.revoked_at is None:
+        access.revoked_at = datetime.now(timezone.utc)
+        db.commit()
+
+
+@app.get(
+    "/v1/partner/restaurants/{restaurant_id}/orders",
+    response_model=schemas.OrderListResponse,
+    response_model_by_alias=True,
+)
+def list_partner_restaurant_orders(
+    restaurant_id: uuid.UUID,
+    limit: int = Query(default=DEFAULT_ORDER_PAGE_SIZE, ge=1, le=MAX_ORDER_PAGE_SIZE),
+    cursor: str | None = None,
+    db: Session = Depends(get_db),
+    access: models.PartnerAccess = Depends(require_partner_access),
+):
+    if restaurant_id != access.restaurant_id:
+        raise ApiProblem(403, "Acces interdit", "Ce jeton partenaire est limite a un autre restaurant.")
+    statement = (
+        select(models.Order)
+        .where(models.Order.restaurant_id == restaurant_id)
+        .order_by(models.Order.created_at.desc(), models.Order.id.desc())
+    )
+    if cursor:
+        created_at, order_id = decode_cursor(cursor)
+        statement = statement.where(
+            tuple_(models.Order.created_at, models.Order.id) < tuple_(created_at, order_id)
+        )
+    orders = list(db.scalars(statement.limit(limit + 1)))
+    has_next_page = len(orders) > limit
+    orders = orders[:limit]
+    return schemas.OrderListResponse(
+        data=orders,
+        next_cursor=encode_cursor(orders[-1]) if has_next_page else None,
     )
 
 

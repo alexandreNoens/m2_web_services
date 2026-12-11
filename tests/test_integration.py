@@ -191,6 +191,61 @@ def test_restaurant_search_is_parameterized_and_resists_sql_injection(client):
     assert injection.json() == []
 
 
+def test_partner_token_is_read_only_scoped_and_revocable(client):
+    restaurant_id = uuid.UUID(RESTAURANT_ID)
+    other_restaurant_id = uuid.uuid5(uuid.UUID("ca42e9e2-43bb-4ab5-b91f-94a06fc445df"), "restaurant-2")
+    with SessionLocal() as db:
+        order_count = db.query(models.Order).count()
+        payment_count = db.query(models.Payment).count()
+    admin_token = client.post(
+        "/v1/auth/login",
+        json={"email": "user4@example.test", "password": "MiamzyDemo123!"},
+    ).json()["accessToken"]
+    issued = client.post(
+        "/v1/admin/partner-accesses",
+        headers={"Authorization": f"Bearer {admin_token}"},
+        json={"name": "Statistiques restaurant 1", "restaurantId": str(restaurant_id)},
+    )
+    assert issued.status_code == 201
+    partner = issued.json()
+    assert set(partner) == {"partnerAccessId", "restaurantId", "accessToken", "tokenType", "expiresIn"}
+    partner_headers = {"Authorization": f"Bearer {partner['accessToken']}"}
+
+    readable = client.get(
+        f"/v1/partner/restaurants/{restaurant_id}/orders?limit=2", headers=partner_headers
+    )
+    other_restaurant = client.get(
+        f"/v1/partner/restaurants/{other_restaurant_id}/orders", headers=partner_headers
+    )
+    create = client.post(
+        f"/v1/restaurants/{restaurant_id}/orders",
+        headers=partner_headers,
+        json={"userId": USER_ID, "items": [{"menuItemId": MENU_ITEM_ID, "quantity": 1}]},
+    )
+    pay = client.post(
+        f"/v1/orders/{ORDER_ID}/payments",
+        headers=partner_headers | {"Idempotency-Key": f"partner-{uuid.uuid4()}"},
+        json={"method": "card", "cardToken": "tok_partner"},
+    )
+
+    assert readable.status_code == 200
+    assert readable.json()["data"] and all(
+        order["restaurantId"] == str(restaurant_id) for order in readable.json()["data"]
+    )
+    assert other_restaurant.status_code == create.status_code == pay.status_code == 403
+    with SessionLocal() as db:
+        assert db.query(models.Order).count() == order_count
+        assert db.query(models.Payment).count() == payment_count
+    revoked = client.delete(
+        f"/v1/admin/partner-accesses/{partner['partnerAccessId']}",
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert revoked.status_code == 204
+    assert client.get(
+        f"/v1/partner/restaurants/{restaurant_id}/orders", headers=partner_headers
+    ).status_code == 403
+
+
 def test_order_list_is_bounded_and_rejects_oversized_limit(client):
     response = client.get("/v1/orders", params={"limit": 100})
 

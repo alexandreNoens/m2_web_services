@@ -48,3 +48,20 @@ def ensure_schema():
                 "TIMESTAMP WITH TIME ZONE"
             )
         )
+        connection.execute(
+            text(
+                "CREATE TABLE IF NOT EXISTS partner_accesses ("
+                "id UUID PRIMARY KEY, "
+                "name VARCHAR(150) NOT NULL, "
+                "restaurant_id UUID NOT NULL REFERENCES restaurants(id), "
+                "created_by_user_id UUID NOT NULL REFERENCES users(id), "
+                "created_at TIMESTAMP WITH TIME ZONE NOT NULL, "
+                "revoked_at TIMESTAMP WITH TIME ZONE)"
+            )
+        )
+        connection.execute(
+            text(
+                "CREATE INDEX IF NOT EXISTS ix_partner_accesses_restaurant_id "
+                "ON partner_accesses (restaurant_id)"
+            )
+        )

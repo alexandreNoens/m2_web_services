@@ -413,3 +413,24 @@
 **Corrections humaines éventuelles :**
 
 - Aucune à ce stade.
+
+## Bloc 2 — Étape 10 : Jeton partenaire limité
+
+**Ce qu'on a demandé à l'IA :**
+> Faire l'étape 10 du bloc 2 : émettre un jeton partenaire en lecture seule,
+> limité aux commandes d'un restaurant, révocable indépendamment, puis ajouter
+> les tests, preuves rejouables et la documentation.
+
+**Ce qu'elle a réalisé :**
+
+- Elle a ajouté un accès partenaire persisté et une émission de JWT réservée à
+  l'administrateur, avec le scope `orders:read` et un restaurant unique.
+- Elle a ajouté une route de lecture dédiée qui vérifie le scope, le restaurant
+  et l'absence de révocation avant de lire les commandes.
+- Elle a ajouté une révocation unitaire et un test couvrant lecture autorisée,
+  refus d'écriture, refus inter-restaurant et refus après révocation.
+- Elle a créé les preuves et documenté la décision de sécurité.
+
+**Corrections humaines éventuelles :**
+
+- Aucune à ce stade.

@@ -433,3 +433,26 @@ Alternatives écartées:
   le dépôt et serait utilisable si la configuration de production était absente.
 - Réécrire les branches et commits existants, car cela casserait les références
   partagées du projet; la rotation immédiate invalide l'ancienne clé.
+
+## Bloc 2 — Étape 10 : Jeton partenaire limité
+
+- Un accès partenaire est créé uniquement par un administrateur. Il est persisté
+  dans `partner_accesses` avec un nom, un restaurant unique, sa date de création
+  et une éventuelle date de révocation.
+- Le JWT partenaire signé contient le rôle `partner`, le scope fermé
+  `orders:read`, l'identifiant du restaurant et le `jti` de l'accès persisté.
+  La dépendance vérifie ces claims après la validation cryptographique usuelle,
+  puis vérifie que l'accès existe, n'est pas révoqué et vise le même restaurant.
+- La lecture partenaire passe exclusivement par
+  `GET /v1/partner/restaurants/{restaurantId}/orders`. Le chemin est comparé à
+  l'autorisation persistée avant la requête SQL. Un autre restaurant reçoit 403.
+- `DELETE /v1/admin/partner-accesses/{accessId}` pose la date de révocation de
+  cet accès seulement. Les autres partenaires restent actifs et tout jeton de
+  l'accès révoqué est refusé immédiatement, sans attendre son expiration.
+
+Alternatives écartées:
+
+- Un jeton sans identifiant persisté, car il ne serait pas révocable avant son
+  expiration.
+- Réutiliser les routes client de commandes, car elles permettent d'autres
+  actions et leur sémantique est limitée au propriétaire connecté.
