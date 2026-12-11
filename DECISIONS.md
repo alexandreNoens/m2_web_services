@@ -349,3 +349,26 @@ Alternatives écartées:
   se dupliquerait et une nouvelle route pourrait oublier le refus.
 - Accepter n'importe quel livreur pour marquer une commande livrée, car un
   livreur pourrait modifier une livraison qui ne lui est pas attribuée.
+
+## Bloc 2 — Étape 6 : Protection contre le force brute
+
+- Les échecs sont comptés par compte existant, dans les colonnes persistantes
+  `failed_login_attempts` et `login_locked_until`. Le compteur reste donc actif
+  après le redémarrage de l'API, contrairement à un compteur mémoire.
+- Cinq échecs consécutifs sont autorisés et journalisés avec l'adresse e-mail,
+  jamais avec le mot de passe. Le sixième appel, puis tout appel pendant les 15
+  minutes de blocage, renvoie `429 application/problem+json` avec
+  `Retry-After`. Un bon mot de passe ne contourne pas ce blocage.
+- Une connexion réussie remet le compteur à zéro. Lorsqu'un blocage expire, le
+  compteur est aussi remis à zéro avant de traiter la nouvelle tentative.
+- Ce contrôle par compte est distinct du rate limit global par adresse IP du TP
+  1. Le premier empêche l'essai systématique de mots de passe sur une même
+  cible; le second limite le volume total de requêtes depuis une source.
+
+Alternatives écartées:
+- Compter uniquement par IP, car un attaquant pourrait changer d'adresse et un
+  réseau partagé bloquerait des utilisateurs légitimes.
+- Conserver le compteur uniquement en mémoire, car un redémarrage suffirait à
+  annuler le blocage.
+- Réinitialiser le compteur dès le cinquième échec, car cela laisserait
+  immédiatement repartir une nouvelle série d'essais.

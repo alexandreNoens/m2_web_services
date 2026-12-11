@@ -37,3 +37,15 @@ def ensure_schema():
                 "UUID REFERENCES users(id)"
             )
         )
+        connection.execute(
+            text(
+                "ALTER TABLE users ADD COLUMN IF NOT EXISTS failed_login_attempts "
+                "INTEGER NOT NULL DEFAULT 0"
+            )
+        )
+        connection.execute(
+            text(
+                "ALTER TABLE users ADD COLUMN IF NOT EXISTS login_locked_until "
+                "TIMESTAMP WITH TIME ZONE"
+            )
+        )

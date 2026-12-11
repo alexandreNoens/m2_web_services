@@ -324,3 +324,25 @@
 **Corrections humaines éventuelles :**
 
 - Aucune à ce stade.
+
+## Bloc 2 — Étape 6 : Protection contre le force brute
+
+**Ce qu'on a demandé à l'IA :**
+> Faire l'étape 6 du bloc 2 : bloquer un compte après cinq échecs de connexion,
+> refuser aussi le bon mot de passe pendant le blocage, journaliser sans le mot
+> de passe et fournir les tests, preuves et documentation.
+
+**Ce qu'elle a réalisé :**
+
+- Elle a ajouté un compteur d'échecs et une date de fin de blocage persistants
+  pour chaque compte.
+- Elle a conservé cinq réponses `401`, puis renvoie `429` et `Retry-After` aux
+  appels suivants, y compris avec le bon mot de passe.
+- Elle a journalisé l'e-mail du compte et le résultat de la tentative sans
+  écrire le mot de passe fourni.
+- Elle a ajouté un test d'intégration, le contrat OpenAPI et une preuve
+  rejouable de six appels sans afficher de secret.
+
+**Corrections humaines éventuelles :**
+
+- Aucune à ce stade.

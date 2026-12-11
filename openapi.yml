@@ -42,6 +42,17 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+        '429':
+          description: Compte temporairement bloque apres cinq echecs consecutifs
+          headers:
+            Retry-After:
+              description: Nombre de secondes avant la fin du blocage
+              schema:
+                type: integer
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '422':
           $ref: '#/components/responses/ValidationError'
 

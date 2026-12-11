@@ -35,6 +35,8 @@ COURIER_LOCATION_RATE_LIMIT_WINDOW_SECONDS = 60
 JWT_ALGORITHM = "HS256"
 JWT_SECRET = "miamzy-development-jwt-signing-key-change-before-production"
 JWT_EXPIRATION_SECONDS = 15 * 60
+LOGIN_MAX_FAILURES = 5
+LOGIN_LOCK_SECONDS = 15 * 60
 rate_limit_buckets: dict[str, deque[float]] = {}
 rate_limit_lock = threading.Lock()
 courier_location_rate_limit_buckets: dict[uuid.UUID, deque[float]] = {}
@@ -282,14 +284,38 @@ def register(request: schemas.RegisterRequest, db: Session = Depends(get_db)):
 @app.post("/v1/auth/login", response_model=schemas.AccessToken, response_model_by_alias=True)
 def login(request: schemas.LoginRequest, db: Session = Depends(get_db)):
     email = request.email.strip().lower()
-    user = db.scalar(select(models.User).where(models.User.email == email))
+    user = db.scalar(
+        select(models.User).where(models.User.email == email).with_for_update()
+    )
+    now = datetime.now(timezone.utc)
+    if user is not None and user.login_locked_until is not None:
+        if user.login_locked_until > now:
+            retry_after = max(1, math.ceil((user.login_locked_until - now).total_seconds()))
+            logger.warning("Blocked login attempt for account email=%s", email)
+            raise ApiProblem(
+                429,
+                "Compte temporairement bloque",
+                f"Trop de tentatives de connexion. Reessayez dans {retry_after} secondes.",
+                headers={"Retry-After": str(retry_after)},
+            )
+        user.failed_login_attempts = 0
+        user.login_locked_until = None
+
     password_valid = user is not None and bcrypt.checkpw(
         request.password.encode(), user.password_hash.encode()
     )
     if not password_valid:
+        if user is not None:
+            user.failed_login_attempts += 1
+            if user.failed_login_attempts >= LOGIN_MAX_FAILURES:
+                user.login_locked_until = now + timedelta(seconds=LOGIN_LOCK_SECONDS)
+            db.commit()
+        logger.warning("Failed login attempt for account email=%s", email)
         raise ApiProblem(401, "Identifiants invalides", "E-mail ou mot de passe invalide.")
 
-    now = datetime.now(timezone.utc)
+    user.failed_login_attempts = 0
+    user.login_locked_until = None
+    db.commit()
     expires_at = now + timedelta(seconds=JWT_EXPIRATION_SECONDS)
     token = jwt.encode(
         {"sub": str(user.id), "role": user.role, "iat": now, "exp": expires_at},

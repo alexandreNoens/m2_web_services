@@ -94,6 +94,47 @@ def test_invalid_credentials_have_the_same_401_response(client):
     assert wrong_password.json() == unknown_email.json()
 
 
+def test_login_is_locked_after_five_failures_without_logging_password(client, caplog):
+    email = "user2@example.test"
+    with SessionLocal() as db:
+        user = db.scalar(select(models.User).where(models.User.email == email))
+        user.failed_login_attempts = 0
+        user.login_locked_until = None
+        db.commit()
+
+    try:
+        with caplog.at_level("WARNING"):
+            failures = [
+                client.post(
+                    "/v1/auth/login", json={"email": email, "password": "wrong-password"}
+                )
+                for _ in range(5)
+            ]
+            locked = client.post(
+                "/v1/auth/login",
+                json={"email": email, "password": "MiamzyDemo123!"},
+            )
+
+        assert [response.status_code for response in failures] == [401] * 5
+        assert locked.status_code == 429
+        assert locked.headers["Retry-After"].isdigit()
+        assert int(locked.headers["Retry-After"]) > 0
+        assert locked.headers["content-type"] == "application/problem+json"
+        assert locked.json()["status"] == 429
+        assert "wrong-password" not in caplog.text
+        assert f"email={email}" in caplog.text
+        with SessionLocal() as db:
+            user = db.scalar(select(models.User).where(models.User.email == email))
+            assert user.failed_login_attempts == 5
+            assert user.login_locked_until is not None
+    finally:
+        with SessionLocal() as db:
+            user = db.scalar(select(models.User).where(models.User.email == email))
+            user.failed_login_attempts = 0
+            user.login_locked_until = None
+            db.commit()
+
+
 def test_tp1_routes_require_a_valid_non_expired_token(client):
     authorization = client.headers["Authorization"]
     client.headers.pop("Authorization")

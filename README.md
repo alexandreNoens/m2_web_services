@@ -307,6 +307,26 @@ La preuve compare les trois accès à la route admin et le refus d'un client sur
 la livraison. Elle est documentée dans
 [`preuves/bloc2/etape_5`](preuves/bloc2/etape_5/README.md).
 
+### Bloc 2 — Étape 6 : protection contre le force brute
+
+`POST /v1/auth/login` compte les échecs consécutifs pour un compte existant.
+Après cinq échecs, le compte est bloqué pendant 15 minutes. Durant ce délai,
+une connexion, même avec le bon mot de passe, retourne `429
+application/problem+json` avec le header `Retry-After`. Les mots de passe ne
+sont jamais écrits dans les journaux.
+
+Le blocage est stocké avec le compte et complète le rate limit global du TP 1
+(`100` requêtes par adresse IP et par minute) : aucun des deux contrôles ne
+remplace l'autre.
+
+```bash
+make -C preuves/bloc2/etape_6 check
+make -C preuves/bloc2/etape_6 proof
+```
+
+La série des six essais et le refus du bon mot de passe sont documentés dans
+[`preuves/bloc2/etape_6`](preuves/bloc2/etape_6/README.md).
+
 ## Arrêt
 
 Arrêter le serveur Uvicorn avec `Ctrl+C`, puis PostgreSQL avec :
