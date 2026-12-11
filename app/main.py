@@ -3,6 +3,7 @@ import hashlib
 import json
 import logging
 import math
+import os
 import threading
 import time
 import uuid
@@ -33,7 +34,9 @@ RATE_LIMIT_WINDOW_SECONDS = 60
 COURIER_LOCATION_RATE_LIMIT_REQUESTS = 30
 COURIER_LOCATION_RATE_LIMIT_WINDOW_SECONDS = 60
 JWT_ALGORITHM = "HS256"
-JWT_SECRET = "miamzy-development-jwt-signing-key-change-before-production"
+JWT_SECRET = os.getenv("JWT_SECRET")
+if not JWT_SECRET or len(JWT_SECRET) < 32:
+    raise RuntimeError("JWT_SECRET doit contenir au moins 32 caracteres.")
 JWT_EXPIRATION_SECONDS = 15 * 60
 LOGIN_MAX_FAILURES = 5
 LOGIN_LOCK_SECONDS = 15 * 60

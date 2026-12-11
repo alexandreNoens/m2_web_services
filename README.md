@@ -37,6 +37,23 @@ python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 ```
 
+Créer le fichier de configuration local, puis définir un mot de passe PostgreSQL
+et une clé JWT aléatoire d'au moins 32 caractères. Le fichier `.env` est ignoré
+par Git et ne doit jamais être partagé :
+
+```bash
+cp .env.example .env
+openssl rand -base64 48
+```
+
+Reporter la clé générée dans `JWT_SECRET`, choisir `POSTGRES_PASSWORD`, puis
+construire `DATABASE_URL` avec les mêmes identifiants. Avant de lancer Python,
+charger ces variables dans le terminal :
+
+```bash
+set -a; source .env; set +a
+```
+
 Démarrer PostgreSQL :
 
 ```bash
@@ -181,8 +198,7 @@ Pour lancer directement le fichier de tests depuis la racine du projet :
 
 ```bash
 docker compose up -d --wait postgres
-DATABASE_URL=postgresql+psycopg://miamzy:miamzy@localhost:5432/miamzy \
-  .venv/bin/python -m pytest -v --disable-warnings tests/test_integration.py
+.venv/bin/python -m pytest -v --disable-warnings tests/test_integration.py
 ```
 
 La procédure et le sabotage volontaire sont documentés dans
@@ -359,6 +375,25 @@ La preuve contrôle que `q=piz` retourne les quatre pizzerias et que
 `q=' OR '1'='1` retourne une liste vide. Elle affiche aussi la ligne qui
 construit la requête. Les résultats sont documentés dans
 [`preuves/bloc2/etape_8`](preuves/bloc2/etape_8/README.md).
+
+### Bloc 2 — Étape 9 : secrets hors du code
+
+La connexion PostgreSQL et la clé de signature JWT sont obligatoirement lues
+depuis l'environnement. `app/database.py` refuse de démarrer sans
+`DATABASE_URL` et `app/main.py` refuse une `JWT_SECRET` absente ou de moins de
+32 caractères. Docker Compose utilise les variables `POSTGRES_DB`,
+`POSTGRES_USER` et `POSTGRES_PASSWORD` du fichier local `.env`.
+
+```bash
+make -C preuves/bloc2/etape_9 check
+make -C preuves/bloc2/etape_9 proof
+```
+
+La preuve contrôle que les valeurs sont présentes uniquement dans `.env`, que
+ce fichier est ignoré, que la clé locale est assez longue et affiche l'audit
+Git sans révéler de secret. La rotation de l'ancienne clé historique est
+documentée dans [`DECISIONS.md`](DECISIONS.md) et la sortie est disponible dans
+[`preuves/bloc2/etape_9`](preuves/bloc2/etape_9/README.md).
 
 ## Arrêt
 

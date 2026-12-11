@@ -409,3 +409,27 @@ Alternatives écartées:
 - Interdire la recherche publique, car un catalogue de restaurants doit être
   consultable avant l'authentification et cette route n'expose que son nom, son
   identifiant et son état d'ouverture.
+
+## Bloc 2 — Étape 9 : Secrets hors du code
+
+- Les secrets actifs sont le mot de passe PostgreSQL, la chaîne de connexion
+  `DATABASE_URL` qui le contient et `JWT_SECRET`. Ils vivent exclusivement dans
+  le fichier local `.env`, ignoré par Git. `.env.example` ne contient aucune
+  valeur secrète et sert de modèle à un nouveau membre du groupe.
+- L'application ne possède aucun secret par défaut : elle s'arrête au démarrage
+  sans `DATABASE_URL`, sans `JWT_SECRET` ou avec une clé JWT de moins de 32
+  caractères. La clé locale a été générée avec `openssl rand -base64 48`.
+- Docker Compose lit les identifiants PostgreSQL depuis les mêmes variables
+  d'environnement. Ainsi, l'API et la base ne dupliquent pas de mot de passe
+  dans des fichiers suivis.
+- L'audit `git log --all -S'JWT_SECRET = "'` a identifié l'ancienne clé de
+  développement dans le commit `424d38b`. Elle a été retirée du code courant et
+  remplacée par une nouvelle clé aléatoire, différente et locale. Comme une
+  réécriture de l'historique partagé est destructive, le commit est conservé
+  mais sa clé est considérée révoquée et ne peut plus signer de jeton accepté.
+
+Alternatives écartées:
+- Conserver une valeur de secours pour le développement, car elle finirait dans
+  le dépôt et serait utilisable si la configuration de production était absente.
+- Réécrire les branches et commits existants, car cela casserait les références
+  partagées du projet; la rotation immédiate invalide l'ancienne clé.

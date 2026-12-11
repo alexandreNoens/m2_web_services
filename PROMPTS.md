@@ -260,6 +260,29 @@
 
 - Aucune à ce stade.
 
+## Bloc 2 — Étape 9 : Secrets hors du code
+
+**Ce qu'on a demandé à l'IA :**
+> Faire l'étape 9 du bloc 2 : déplacer la clé JWT et les identifiants de base
+> dans l'environnement, contrôler Git, produire une preuve rejouable et
+> documenter la rotation d'un éventuel secret historique.
+
+**Ce qu'elle a réalisé :**
+
+- Elle a supprimé la clé JWT et l'URL PostgreSQL codées en dur, puis rendu ces
+  variables obligatoires au démarrage.
+- Elle a ajouté `.env.example`, conservé `.env` dans `.gitignore` et configuré
+  Docker Compose avec les variables PostgreSQL.
+- Elle a généré une nouvelle clé locale de plus de 32 caractères aléatoires.
+- Elle a créé une preuve qui vérifie la configuration courante et audite les
+  commits sans afficher de valeur secrète.
+- Elle a relevé l'ancienne clé de développement dans l'historique et documenté
+  son retrait et sa rotation.
+
+**Corrections humaines éventuelles :**
+
+- Aucune à ce stade.
+
 ## Bloc 2 — Étape 3 : Vérification cryptographique du JWT
 
 **Ce qu'on a demandé à l'IA :**
