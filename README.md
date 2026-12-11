@@ -202,6 +202,36 @@ La preuve envoie 50 positions pour un premier livreur, contrôle les réponses
 position. Elle démarre une instance Uvicorn dédiée afin de rester rejouable. La
 procédure est documentée dans [`preuves/etape_9`](preuves/etape_9/README.md).
 
+### Bloc 2 — Étape 1 : comptes et rôles
+
+Cette étape sécurise la création des comptes avant l'ajout de l'authentification
+JWT des étapes suivantes. La table `users` contient désormais un rôle contrôlé :
+`client`, `courier` ou `admin`. Une migration additive ajoute cette colonne aux
+bases existantes sans recréer les données du TP 1.
+
+`POST /v1/auth/register` crée un utilisateur et renvoie `201`. Le rôle est fixé
+côté serveur à `client` : une valeur `role` envoyée dans le corps est ignorée.
+Le mot de passe est haché avec bcrypt avant l'écriture en base, et aucune réponse
+ne contient `password` ni `password_hash`.
+
+Le seed crée deux clients (`user1@example.test`, `user2@example.test`), un
+livreur (`user3@example.test`) et un administrateur (`user4@example.test`). Le
+mot de passe de démonstration est `MiamzyDemo123!` pour ces comptes.
+
+```bash
+curl -X POST http://localhost:8000/v1/auth/register \
+  -H 'Content-Type: application/json' \
+  -d '{"firstName":"Alice","lastName":"Martin","email":"alice@example.test","phone":"0612345678","password":"MotDePasseSolide123!","role":"admin"}'
+make -C preuves/bloc2/etape_1 accounts
+make -C preuves/bloc2/etape_1 check
+```
+
+Les commandes de preuve affichent la table des utilisateurs avec les préfixes
+bcrypt et vérifient qu'une tentative d'inscription avec le rôle `admin` produit
+bien un compte `client`. La capture est disponible dans
+[`preuves/bloc2/etape_1`](preuves/bloc2/etape_1/README.md) et le tableau complet
+des droits est documenté dans [`DECISIONS.md`](DECISIONS.md).
+
 ## Arrêt
 
 Arrêter le serveur Uvicorn avec `Ctrl+C`, puis PostgreSQL avec :

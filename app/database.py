@@ -1,6 +1,6 @@
 import os
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 
@@ -20,3 +20,14 @@ class Base(DeclarativeBase):
 def get_db():
     with SessionLocal() as session:
         yield session
+
+
+def ensure_schema():
+    """Apply the small additive schema change needed by block 2."""
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                "ALTER TABLE users ADD COLUMN IF NOT EXISTS role "
+                "VARCHAR(20) NOT NULL DEFAULT 'client'"
+            )
+        )

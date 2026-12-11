@@ -9,6 +9,7 @@ import uuid
 from collections import deque
 from datetime import datetime, timezone
 
+import bcrypt
 from fastapi import Depends, FastAPI, Header, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -18,7 +19,7 @@ from sqlalchemy.orm import Session, selectinload
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app import models, schemas
-from app.database import Base, engine, get_db
+from app.database import Base, engine, ensure_schema, get_db
 
 
 app = FastAPI(title="Miamzy API", version="1.0.0")
@@ -152,6 +153,7 @@ async def internal_error_handler(request: Request, exc: Exception):
 @app.on_event("startup")
 def create_tables():
     Base.metadata.create_all(engine)
+    ensure_schema()
     models.order_pagination_index.create(engine, checkfirst=True)
 
 
@@ -201,6 +203,32 @@ def check_courier_location_rate_limit(courier_id: uuid.UUID) -> int:
 
         bucket.append(now)
         return COURIER_LOCATION_RATE_LIMIT_REQUESTS - len(bucket)
+
+
+@app.post(
+    "/v1/auth/register",
+    response_model=schemas.RegisteredUser,
+    response_model_by_alias=True,
+    status_code=201,
+)
+def register(request: schemas.RegisterRequest, db: Session = Depends(get_db)):
+    email = request.email.strip().lower()
+    if db.scalar(select(models.User.id).where(models.User.email == email)) is not None:
+        raise ApiProblem(409, "E-mail deja utilise", "Un compte utilise deja cette adresse e-mail.")
+
+    user = models.User(
+        id=uuid.uuid4(),
+        first_name=request.first_name.strip(),
+        last_name=request.last_name.strip(),
+        email=email,
+        phone=request.phone.strip(),
+        password_hash=bcrypt.hashpw(request.password.encode(), bcrypt.gensalt()).decode(),
+        role="client",
+        created_at=datetime.now(timezone.utc),
+    )
+    db.add(user)
+    db.commit()
+    return user
 
 
 @app.get("/v1/orders", response_model=schemas.OrderListResponse, response_model_by_alias=True)

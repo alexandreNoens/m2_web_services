@@ -2,10 +2,11 @@ import random
 import uuid
 from datetime import datetime, timedelta, timezone
 
+import bcrypt
 from sqlalchemy import delete
 
 from app import models
-from app.database import Base, SessionLocal, engine
+from app.database import Base, SessionLocal, engine, ensure_schema
 
 
 NAMESPACE = uuid.UUID("ca42e9e2-43bb-4ab5-b91f-94a06fc445df")
@@ -22,10 +23,13 @@ def stable_uuid(resource: str, number: int) -> uuid.UUID:
 
 def seed_database():
     Base.metadata.create_all(engine)
+    ensure_schema()
     models.order_pagination_index.create(engine, checkfirst=True)
     rng = random.Random(42)
     now = datetime.now(timezone.utc).replace(microsecond=0)
 
+    demo_password_hash = bcrypt.hashpw(b"MiamzyDemo123!", bcrypt.gensalt()).decode()
+    roles = {1: "client", 2: "client", 3: "courier", 4: "admin"}
     users = [
         models.User(
             id=stable_uuid("user", index),
@@ -33,7 +37,8 @@ def seed_database():
             last_name=f"Utilisateur{index}",
             email=f"user{index}@example.test",
             phone=f"060000{index:04d}",
-            password_hash="$2b$12$demonstration-hash-not-a-real-password",
+            password_hash=demo_password_hash,
+            role=roles.get(index, "client"),
             created_at=now - timedelta(days=365 - index),
         )
         for index in range(1, USER_COUNT + 1)
@@ -127,6 +132,8 @@ def seed_database():
     print(f"Restaurant de test: {stable_uuid('restaurant', 1)}")
     print(f"Article de test: {stable_uuid('menu-item', 1)}")
     print(f"Utilisateur de test: {stable_uuid('user', 1)}")
+    print("Comptes de demonstration: user1 et user2 = client, user3 = courier, user4 = admin")
+    print("Mot de passe des comptes de demonstration: MiamzyDemo123!")
     print(f"Commande de test: {stable_uuid('order', 1)}")
     print(f"Livreur de test 1: {stable_uuid('courier', 1)}")
     print(f"Livreur de test 2: {stable_uuid('courier', 2)}")

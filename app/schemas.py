@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class ApiModel(BaseModel):
-    model_config = ConfigDict(populate_by_name=True, from_attributes=True)
+    model_config = ConfigDict(populate_by_name=True, from_attributes=True, extra="forbid")
 
 
 class Problem(ApiModel):
@@ -73,6 +73,26 @@ class UserProfile(ApiModel):
     id: uuid.UUID
     first_name: str = Field(alias="firstName")
     last_name: str = Field(alias="lastName")
+    created_at: datetime = Field(alias="createdAt")
+
+
+class RegisterRequest(ApiModel):
+    first_name: str = Field(alias="firstName", min_length=1, max_length=100)
+    last_name: str = Field(alias="lastName", min_length=1, max_length=100)
+    email: str = Field(min_length=3, max_length=255)
+    phone: str = Field(min_length=1, max_length=30)
+    password: str = Field(min_length=8, max_length=128)
+    # Accepted only so a malicious role sent by a client can be demonstrably ignored.
+    role: str | None = None
+
+
+class RegisteredUser(ApiModel):
+    id: uuid.UUID
+    first_name: str = Field(alias="firstName")
+    last_name: str = Field(alias="lastName")
+    email: str
+    phone: str
+    role: str
     created_at: datetime = Field(alias="createdAt")
 
 

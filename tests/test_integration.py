@@ -2,6 +2,7 @@ import json
 import uuid
 from datetime import datetime
 
+import bcrypt
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import delete, select
@@ -170,12 +171,9 @@ def test_replayed_payment_has_one_database_effect(client):
 def test_public_profile_and_order_do_not_leak_user_secrets(client):
     with SessionLocal() as db:
         user = db.get(models.User, uuid.UUID(USER_ID))
+        assert user.password_hash.startswith("$2")
+        assert bcrypt.checkpw(b"MiamzyDemo123!", user.password_hash.encode())
         secrets = {user.email, user.phone, user.password_hash}
-        assert secrets == {
-            "user1@example.test",
-            "0600000001",
-            "$2b$12$demonstration-hash-not-a-real-password",
-        }
 
     profile_response = client.get(f"/v1/users/{USER_ID}/profile")
     order_response = client.get(f"/v1/orders/{ORDER_ID}")
@@ -194,6 +192,43 @@ def test_public_profile_and_order_do_not_leak_user_secrets(client):
     assert forbidden_keys.isdisjoint(all_keys(order))
     serialized_responses = json.dumps([profile, order])
     assert all(secret not in serialized_responses for secret in secrets)
+
+
+def test_registration_forces_client_role_and_never_exposes_password(client):
+    email = f"registration-{uuid.uuid4()}@example.test"
+    payload = {
+        "firstName": "Nouveau",
+        "lastName": "Client",
+        "email": email,
+        "phone": "0612345678",
+        "password": "UnMotDePasseSolide123!",
+        "role": "admin",
+    }
+    user_id = None
+    try:
+        response = client.post("/v1/auth/register", json=payload)
+        body = response.json()
+
+        assert response.status_code == 201
+        assert set(body) == {"id", "firstName", "lastName", "email", "phone", "role", "createdAt"}
+        assert body["role"] == "client"
+        assert "password" not in body and "passwordHash" not in body
+        user_id = uuid.UUID(body["id"])
+
+        with SessionLocal() as db:
+            user = db.get(models.User, user_id)
+            assert user.role == "client"
+            assert user.password_hash != payload["password"]
+            assert bcrypt.checkpw(payload["password"].encode(), user.password_hash.encode())
+            assert [
+                db.scalar(select(models.User.role).where(models.User.email == f"user{index}@example.test"))
+                for index in range(1, 5)
+            ] == ["client", "client", "courier", "admin"]
+    finally:
+        if user_id is not None:
+            with SessionLocal() as db:
+                db.execute(delete(models.User).where(models.User.id == user_id))
+                db.commit()
 
 
 def test_missing_order_returns_the_exact_problem_document(client):

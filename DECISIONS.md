@@ -249,3 +249,16 @@ Alternatives écartées:
 - `POST` pour ajouter chaque point, car le besoin demande la position actuelle et non un historique de positions.
 - Une limite par adresse IP, car plusieurs livreurs peuvent partager une même connexion mobile ou un même relais réseau.
 - Une limite de 12 positions par minute exactement, car elle ne laisserait aucune marge aux rejeux et aux variations de cadence.
+
+## Bloc 2 — Étape 1 : Comptes et rôles
+
+| Rôle | Droits actuels | Droits prévus aux étapes suivantes |
+| --- | --- | --- |
+| `client` | Créer son compte | Commander, payer, consulter son profil et ses commandes |
+| `courier` | Aucun accès supplémentaire avant l'authentification | Consulter ses livraisons et les marquer livrées |
+| `admin` | Aucun accès supplémentaire avant l'authentification | Consulter toutes les commandes et administrer les comptes |
+
+- La route publique `POST /v1/auth/register` crée systématiquement un rôle `client`. Un champ `role` envoyé par le client est volontairement ignoré : une inscription ne permet donc pas de s'attribuer les privilèges d'un livreur ou d'un administrateur.
+- Les rôles `courier` et `admin` sont créés uniquement par le seed et seront, en production, attribués par un administrateur via un processus interne. Une route publique de création d'administrateur a été écartée, car elle permettrait une élévation de privilèges.
+- Les mots de passe sont hachés avec bcrypt et son coût par défaut. bcrypt est volontairement lent, ce qui ralentit les tentatives de force brute. SHA-256 a été écarté car il est rapide et conçu pour l'intégrité, pas pour le stockage de mots de passe.
+- Le schéma de réponse d'inscription ne contient jamais `password` ni `password_hash`. Le seed contient deux clients, un livreur et un administrateur; leurs mots de passe sont aussi des hachages bcrypt.

@@ -9,6 +9,7 @@ from app.database import Base
 
 class User(Base):
     __tablename__ = "users"
+    __table_args__ = (CheckConstraint("role IN ('client', 'courier', 'admin')"),)
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
     first_name: Mapped[str] = mapped_column(String(100))
@@ -16,6 +17,7 @@ class User(Base):
     email: Mapped[str] = mapped_column(String(255), unique=True)
     phone: Mapped[str] = mapped_column(String(30))
     password_hash: Mapped[str] = mapped_column(String(255))
+    role: Mapped[str] = mapped_column(String(20), default="client", server_default="client")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
