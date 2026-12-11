@@ -456,3 +456,26 @@ Alternatives écartées:
   expiration.
 - Réutiliser les routes client de commandes, car elles permettent d'autres
   actions et leur sémantique est limitée au propriétaire connecté.
+
+## Bloc 2 — Étape 11 : Tests de sécurité
+
+- Les six scénarios de sécurité vivent dans `tests/test_security.py`, séparés
+  des tests de régression du TP 1 afin que chaque attaque soit immédiatement
+  identifiable dans le rapport pytest.
+- Chaque scénario utilise la vraie application FastAPI et PostgreSQL après un
+  seed déterministe. Les attaques de lecture et d'écriture comparent les comptes
+  de commandes, paiements et restaurants avant et après le refus ; le paiement
+  d'une commande tierce vérifie aussi que son statut est inchangé.
+- Le force brute vérifie les cinq refus `401`, le `429` avec `Retry-After` et le
+  blocage du bon mot de passe. Son compteur persistant est l'effet volontaire de
+  la protection et il est remis à zéro à la fin du test.
+- La commande racine `make test` démarre PostgreSQL, rejoue le seed et exécute
+  tous les fichiers de `tests/`. Elle couvre donc ensemble le TP 1 et le bloc 2.
+
+Alternatives écartées:
+
+- Limiter les tests de sécurité aux seuls codes HTTP, car un refus pourrait
+  masquer une écriture en base effectuée avant le contrôle.
+- Faire tourner les tests de sécurité contre une base en mémoire ou des mocks,
+  car les autorisations et les effets persistants doivent être vérifiés avec le
+  même PostgreSQL que l'API.

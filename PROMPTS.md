@@ -434,3 +434,27 @@
 **Corrections humaines éventuelles :**
 
 - Aucune à ce stade.
+
+## Bloc 2 — Étape 11 : Tests de sécurité
+
+**Ce qu'on a demandé à l'IA :**
+
+> Faire l'étape 11 du bloc 2 : ajouter au moins six tests qui rejouent les
+> attaques imposées, vérifient les refus et les effets en base, puis fournir une
+> commande unique, une preuve rejouable et la documentation associée.
+
+**Ce qu'elle a réalisé :**
+
+- Elle a créé six tests dédiés aux JWT invalides, à l'accès à une commande
+  tierce, à l'accès administrateur, au force brute, à l'injection SQL et à
+  l'élévation de rôle.
+- Elle a vérifié les comptes de ressources avant et après les attaques et le
+  statut inchangé de la commande tierce.
+- Elle a ajouté `make test` à la racine pour démarrer PostgreSQL, rejouer le
+  seed et lancer tous les tests du TP 1 et du bloc 2.
+- Elle a créé une preuve dont la sortie est capturable sans afficher de jeton ou
+  de secret, et a documenté les comptes de démonstration.
+
+**Corrections humaines éventuelles :**
+
+- Aucune à ce stade.

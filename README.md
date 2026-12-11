@@ -413,6 +413,29 @@ refus d'écriture et d'accès à un autre restaurant, puis vérifie la révocati
 Les sorties sont disponibles dans
 [`preuves/bloc2/etape_10`](preuves/bloc2/etape_10/README.md).
 
+### Bloc 2 — Étape 11 : tests de sécurité
+
+Les attaques de sécurité sont regroupées dans six tests dédiés : JWT absent,
+expiré ou modifié, paiement de la commande d'un autre client, accès administrateur
+par un client, force brute, injection SQL et élévation de rôle à l'inscription.
+Les tests vérifient le refus et les effets persistants lorsque l'attaque cible une
+ressource métier.
+
+Une seule commande démarre PostgreSQL, rejoue le seed et lance les tests du TP 1
+et du bloc 2 :
+
+```bash
+make test
+```
+
+Les comptes de démonstration sont recréés par le seed : `user1` et `user2` sont
+clients, `user3` est livreur et `user4` est administrateur. Leur e-mail est de la
+forme `userN@example.test` et leur mot de passe de démonstration est
+`MiamzyDemo123!`.
+
+La sortie de preuve est documentée dans
+[`preuves/bloc2/etape_11`](preuves/bloc2/etape_11/README.md).
+
 ## Arrêt
 
 Arrêter le serveur Uvicorn avec `Ctrl+C`, puis PostgreSQL avec :
