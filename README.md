@@ -343,6 +343,23 @@ La preuve rejoue les quatre cas demandés sans afficher de jeton ni de mot de
 passe. Elle est documentée dans
 [`preuves/bloc2/etape_7`](preuves/bloc2/etape_7/README.md).
 
+### Bloc 2 — Étape 8 : recherche sans injection SQL
+
+`GET /v1/restaurants?q=piz` est une recherche publique par nom. La requête
+SQLAlchemy utilise `Restaurant.name.ilike(f"%{q}%")`, qui transmet la valeur de
+`q` comme paramètre SQL et ne la concatène jamais au code SQL. Le seed contient
+quatre pizzerias pour une démonstration déterministe.
+
+```bash
+make -C preuves/bloc2/etape_8 check
+make -C preuves/bloc2/etape_8 proof
+```
+
+La preuve contrôle que `q=piz` retourne les quatre pizzerias et que
+`q=' OR '1'='1` retourne une liste vide. Elle affiche aussi la ligne qui
+construit la requête. Les résultats sont documentés dans
+[`preuves/bloc2/etape_8`](preuves/bloc2/etape_8/README.md).
+
 ## Arrêt
 
 Arrêter le serveur Uvicorn avec `Ctrl+C`, puis PostgreSQL avec :

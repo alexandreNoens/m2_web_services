@@ -367,3 +367,26 @@
 **Corrections humaines éventuelles :**
 
 - Aucune à ce stade.
+
+## Bloc 2 — Étape 8 : Recherche sans injection SQL
+
+**Ce qu'on a demandé à l'IA :**
+> Faire l'étape 8 du bloc 2 : ajouter une recherche de restaurants par nom,
+> utiliser uniquement des requêtes paramétrées, vérifier l'injection SQL, puis
+> produire les tests, preuves et documentation.
+
+**Ce qu'elle a réalisé :**
+
+- Elle a ajouté `GET /v1/restaurants?q=` avec une recherche SQLAlchemy `ilike`
+  paramétrée et une réponse limitée aux champs publics du restaurant.
+- Elle a rendu le seed démonstratif avec quatre pizzerias trouvées par `q=piz`.
+- Elle a ajouté un test d'intégration qui vérifie la recherche normale et que
+  `q=' OR '1'='1` retourne une liste vide.
+- Elle a créé une preuve Make rejouable qui affiche les deux résultats et la
+  ligne de code SQLAlchemy, puis a documenté la décision et la route.
+- Elle a recherché les constructions SQL dans le projet : seules les migrations
+  statiques emploient du SQL brut, sans entrée HTTP concaténée.
+
+**Corrections humaines éventuelles :**
+
+- Aucune à ce stade.

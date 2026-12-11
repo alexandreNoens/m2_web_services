@@ -16,6 +16,12 @@ class Problem(ApiModel):
     instance: str | None = None
 
 
+class RestaurantSearchResult(ApiModel):
+    id: uuid.UUID
+    name: str
+    is_open: bool = Field(alias="isOpen")
+
+
 class OrderItem(ApiModel):
     menu_item_id: uuid.UUID = Field(alias="menuItemId")
     name: str

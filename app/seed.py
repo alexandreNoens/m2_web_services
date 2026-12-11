@@ -46,7 +46,11 @@ def seed_database():
     restaurants = [
         models.Restaurant(
             id=stable_uuid("restaurant", index),
-            name=f"Restaurant Miamzy {index}",
+            name=(
+                f"Pizzeria Miamzy {index}"
+                if index % 5 == 0
+                else f"Restaurant Miamzy {index}"
+            ),
             is_open=index % 10 != 0,
         )
         for index in range(1, RESTAURANT_COUNT + 1)

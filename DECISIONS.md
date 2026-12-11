@@ -388,3 +388,24 @@ Alternatives écartées:
 - Le champ `role` de l'inscription est accepté uniquement pour démontrer qu'il
   est ignoré : la route crée systématiquement un `client`. Aucune route cliente
   ne permet de définir un rôle.
+
+## Bloc 2 — Étape 8 : Recherche sans injection SQL
+
+- `GET /v1/restaurants` est une route publique de catalogue. Le paramètre `q`
+  est obligatoire, borné entre 1 et 100 caractères, et cherche une sous-chaîne
+  du nom sans distinction de casse.
+- La recherche utilise l'expression SQLAlchemy
+  `Restaurant.name.ilike(f"%{q}%")`. SQLAlchemy produit un paramètre lié pour
+  la valeur de `q`; cette valeur ne devient donc jamais une instruction SQL.
+  La chaîne `' OR '1'='1` est traitée comme du texte et ne retourne aucun
+  restaurant du seed.
+- Les accès SQL du projet ont été examinés : les requêtes métier passent par les
+  expressions SQLAlchemy. Le SQL brut d'`ensure_schema` contient uniquement des
+  migrations statiques, sans donnée provenant d'une requête HTTP.
+
+Alternatives écartées:
+- Concaténer `q` dans une chaîne SQL, car un guillemet pourrait alors modifier
+  le prédicat exécuté par PostgreSQL.
+- Interdire la recherche publique, car un catalogue de restaurants doit être
+  consultable avant l'authentification et cette route n'expose que son nom, son
+  identifiant et son état d'ouverture.

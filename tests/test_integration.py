@@ -181,6 +181,16 @@ def test_tampered_unsigned_and_other_key_jwts_are_rejected(client):
         assert response.json()["title"] == "Non authentifie"
 
 
+def test_restaurant_search_is_parameterized_and_resists_sql_injection(client):
+    pizzerias = client.get("/v1/restaurants", params={"q": "piz"})
+    injection = client.get("/v1/restaurants", params={"q": "' OR '1'='1"})
+
+    assert pizzerias.status_code == injection.status_code == 200
+    assert len(pizzerias.json()) == 4
+    assert all("piz" in restaurant["name"].lower() for restaurant in pizzerias.json())
+    assert injection.json() == []
+
+
 def test_order_list_is_bounded_and_rejects_oversized_limit(client):
     response = client.get("/v1/orders", params={"limit": 100})
 

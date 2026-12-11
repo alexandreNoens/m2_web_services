@@ -329,6 +329,24 @@ def login(request: schemas.LoginRequest, db: Session = Depends(get_db)):
     )
 
 
+@app.get(
+    "/v1/restaurants",
+    response_model=list[schemas.RestaurantSearchResult],
+    response_model_by_alias=True,
+)
+def search_restaurants(
+    q: str = Query(min_length=1, max_length=100),
+    db: Session = Depends(get_db),
+):
+    return list(
+        db.scalars(
+            select(models.Restaurant)
+            .where(models.Restaurant.name.ilike(f"%{q}%"))
+            .order_by(models.Restaurant.name)
+        )
+    )
+
+
 @app.get("/v1/orders", response_model=schemas.OrderListResponse, response_model_by_alias=True)
 def list_orders(
     limit: int = Query(default=DEFAULT_ORDER_PAGE_SIZE, ge=1, le=MAX_ORDER_PAGE_SIZE),

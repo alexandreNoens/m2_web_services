@@ -13,12 +13,41 @@ servers:
     description: Dev local (FastAPI)
 tags:
   - name: Authentication
+  - name: Restaurants
   - name: Orders
   - name: Payments
   - name: Users
   - name: Couriers
 
 paths:
+  /v1/restaurants:
+    get:
+      tags: [Restaurants]
+      summary: Rechercher des restaurants par nom
+      description: La recherche est publique et utilise une requete SQLAlchemy parametree.
+      parameters:
+        - in: query
+          name: q
+          required: true
+          description: Texte a chercher dans le nom du restaurant
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+      responses:
+        '200':
+          description: Restaurants dont le nom contient la recherche
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RestaurantSearchResult'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimitExceeded'
+
   /v1/auth/login:
     post:
       tags: [Authentication]
@@ -442,6 +471,17 @@ components:
             $ref: '#/components/schemas/Problem'
 
   schemas:
+    RestaurantSearchResult:
+      type: object
+      required: [id, name, isOpen]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        isOpen:
+          type: boolean
     LoginRequest:
       type: object
       additionalProperties: false
