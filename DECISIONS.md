@@ -262,3 +262,28 @@ Alternatives écartées:
 - Les rôles `courier` et `admin` sont créés uniquement par le seed et seront, en production, attribués par un administrateur via un processus interne. Une route publique de création d'administrateur a été écartée, car elle permettrait une élévation de privilèges.
 - Les mots de passe sont hachés avec bcrypt et son coût par défaut. bcrypt est volontairement lent, ce qui ralentit les tentatives de force brute. SHA-256 a été écarté car il est rapide et conçu pour l'intégrité, pas pour le stockage de mots de passe.
 - Le schéma de réponse d'inscription ne contient jamais `password` ni `password_hash`. Le seed contient deux clients, un livreur et un administrateur; leurs mots de passe sont aussi des hachages bcrypt.
+
+## Bloc 2 — Étape 2 : Connexion et JWT
+
+- `POST /v1/auth/login` reçoit l'e-mail et le mot de passe, recherche le compte
+  avec l'e-mail normalisé puis vérifie son hachage avec bcrypt. Une erreur ne
+  distingue jamais un compte absent d'un mauvais mot de passe : les deux cas
+  renvoient le même `401` et le même document Problem Details.
+- Le JWT est signé avec HS256 et expire 15 minutes après son émission. Son payload
+  contient seulement `sub` (UUID du compte), `role`, `iat` et `exp`. Il ne contient
+  ni mot de passe, ni hachage, ni e-mail, ni téléphone.
+- La dépendance d'authentification utilise `jwt.decode` avec l'algorithme HS256
+  explicitement autorisé et exige les claims `sub`, `role`, `iat` et `exp`. Un
+  header absent, un format Bearer invalide ou une expiration produit `401` avant
+  l'exécution de la route métier.
+- L'inscription et la connexion sont les seules routes publiques. Toutes les
+  routes existantes du TP 1 requièrent un Bearer JWT valide. Les restrictions par
+  propriétaire et par rôle seront ajoutées aux étapes 4 et 5.
+
+Alternatives écartées:
+- Mettre les données du profil dans le JWT, car un JWT signé reste lisible par son
+  détenteur et ces données ne sont pas nécessaires à l'authentification.
+- Une durée de vie longue ou sans expiration, car un jeton volé resterait utilisable
+  trop longtemps.
+- Décoder le payload sans valider sa signature, car son contenu pourrait alors être
+  falsifié.

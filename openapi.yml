@@ -12,12 +12,39 @@ servers:
   - url: http://localhost:8000
     description: Dev local (FastAPI)
 tags:
+  - name: Authentication
   - name: Orders
   - name: Payments
   - name: Users
   - name: Couriers
 
 paths:
+  /v1/auth/login:
+    post:
+      tags: [Authentication]
+      summary: Se connecter et obtenir un jeton d'acces
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Jeton JWT signe, valable au plus 15 minutes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessToken'
+        '401':
+          description: E-mail ou mot de passe invalide
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
   /v1/orders:
     get:
       tags: [Orders]
@@ -281,6 +308,12 @@ paths:
 
 components:
   responses:
+    Unauthorized:
+      description: Jeton Bearer absent, invalide ou expire
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
     ValidationError:
       description: Parametres ou corps de requete invalides
       content:
@@ -325,6 +358,29 @@ components:
             $ref: '#/components/schemas/Problem'
 
   schemas:
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+    AccessToken:
+      type: object
+      required: [accessToken, tokenType, expiresIn]
+      properties:
+        accessToken:
+          type: string
+          description: "JWT signe a presenter dans Authorization: Bearer"
+        tokenType:
+          type: string
+          enum: [Bearer]
+        expiresIn:
+          type: integer
+          maximum: 900
     Problem:
       type: object
       required: [title, status, detail]

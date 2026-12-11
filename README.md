@@ -232,6 +232,30 @@ bien un compte `client`. La capture est disponible dans
 [`preuves/bloc2/etape_1`](preuves/bloc2/etape_1/README.md) et le tableau complet
 des droits est documenté dans [`DECISIONS.md`](DECISIONS.md).
 
+### Bloc 2 — Étape 2 : connexion et JWT
+
+`POST /v1/auth/login` accepte un e-mail et un mot de passe puis renvoie un JWT
+Bearer signé, valable 15 minutes. Le jeton contient uniquement l'identifiant du
+compte, son rôle, ses dates d'émission et d'expiration : aucun mot de passe,
+e-mail ou téléphone n'y figure. Les mauvaises combinaisons e-mail/mot de passe
+renvoient toutes la même erreur `401`.
+
+Toutes les routes métier existantes requièrent désormais le header
+`Authorization: Bearer <jeton>`. Les routes d'inscription et de connexion restent
+publiques. Un jeton absent ou expiré renvoie `401 application/problem+json`.
+
+```bash
+TOKEN=$(curl -sS -X POST http://localhost:8000/v1/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"user1@example.test","password":"MiamzyDemo123!"}' | jq -r .accessToken)
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8000/v1/orders?limit=1
+make -C preuves/bloc2/etape_2 check
+make -C preuves/bloc2/etape_2 login
+```
+
+Les preuves de connexion, de refus sans jeton et de refus d'un jeton expiré sont
+documentées dans [`preuves/bloc2/etape_2`](preuves/bloc2/etape_2/README.md).
+
 ## Arrêt
 
 Arrêter le serveur Uvicorn avec `Ctrl+C`, puis PostgreSQL avec :

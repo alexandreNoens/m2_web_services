@@ -1,15 +1,16 @@
 import json
 import uuid
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 
 import bcrypt
+import jwt
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import delete, select
 
 from app import models
 from app.database import SessionLocal
-from app.main import app, rate_limit_buckets
+from app.main import JWT_ALGORITHM, JWT_SECRET, app, rate_limit_buckets
 from app.seed import seed_database
 
 
@@ -35,6 +36,12 @@ def client():
     seed_database()
     rate_limit_buckets.clear()
     with TestClient(app) as test_client:
+        login = test_client.post(
+            "/v1/auth/login",
+            json={"email": "user1@example.test", "password": "MiamzyDemo123!"},
+        )
+        assert login.status_code == 200
+        test_client.headers.update({"Authorization": f"Bearer {login.json()['accessToken']}"})
         yield test_client
 
 
@@ -52,6 +59,58 @@ def all_keys(value):
     elif isinstance(value, list):
         for child in value:
             yield from all_keys(child)
+
+
+def test_login_returns_short_lived_token_without_sensitive_data(client):
+    response = client.post(
+        "/v1/auth/login",
+        json={"email": "user1@example.test", "password": "MiamzyDemo123!"},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert set(body) == {"accessToken", "tokenType", "expiresIn"}
+    assert body["tokenType"] == "Bearer"
+    assert 1 <= body["expiresIn"] <= 15 * 60
+    payload = jwt.decode(body["accessToken"], JWT_SECRET, algorithms=[JWT_ALGORITHM])
+    assert set(payload) == {"sub", "role", "iat", "exp"}
+    assert payload["sub"] == USER_ID and payload["role"] == "client"
+    assert payload["exp"] - payload["iat"] <= 15 * 60
+
+
+def test_invalid_credentials_have_the_same_401_response(client):
+    wrong_password = client.post(
+        "/v1/auth/login",
+        json={"email": "user1@example.test", "password": "incorrect"},
+    )
+    unknown_email = client.post(
+        "/v1/auth/login",
+        json={"email": "unknown@example.test", "password": "incorrect"},
+    )
+
+    assert wrong_password.status_code == unknown_email.status_code == 401
+    assert wrong_password.json() == unknown_email.json()
+
+
+def test_tp1_routes_require_a_valid_non_expired_token(client):
+    authorization = client.headers["Authorization"]
+    client.headers.pop("Authorization")
+    missing = client.get("/v1/orders")
+    assert missing.status_code == 401
+    client.headers["Authorization"] = authorization
+
+    expired_token = jwt.encode(
+        {
+            "sub": USER_ID,
+            "role": "client",
+            "iat": datetime.now(timezone.utc) - timedelta(minutes=16),
+            "exp": datetime.now(timezone.utc) - timedelta(minutes=1),
+        },
+        JWT_SECRET,
+        algorithm=JWT_ALGORITHM,
+    )
+    expired = client.get("/v1/orders", headers={"Authorization": f"Bearer {expired_token}"})
+    assert expired.status_code == 401
 
 
 def test_order_list_is_bounded_and_rejects_oversized_limit(client):

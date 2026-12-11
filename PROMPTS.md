@@ -236,3 +236,26 @@
 - Réutiliser uniquement la limite globale par adresse IP aurait ralenti ensemble deux livreurs derrière la même adresse. Un compteur dédié utilise donc `courierId`.
 - Conserver toutes les positions aurait ajouté une table d'historique inutile au résultat attendu. La clé primaire `courier_id` garantit une seule position courante.
 - Une preuve dépendant d'un compteur déjà utilisé aurait été difficile à rejouer. Le Makefile lance sa propre instance Uvicorn pour repartir avec des compteurs vides.
+
+## Bloc 2 — Étape 2 : Connexion et JWT
+
+**Ce qu'on a demandé à l'IA :**
+> Implémente l'étape 2 du bloc 2 : connexion e-mail/mot de passe, vérification
+> bcrypt, JWT signé de 15 minutes maximum, erreurs 401 uniformes, protection de
+> toutes les routes du TP 1 et preuves rejouables.
+
+**Ce qu'elle a réalisé :**
+
+- Elle a ajouté la route de connexion et vérifie les hachages bcrypt stockés en
+  base.
+- Elle émet un JWT HS256 de 15 minutes contenant seulement `sub`, `role`, `iat`
+  et `exp`, sans donnée sensible.
+- Elle a appliqué une dépendance Bearer aux routes métier existantes et retourne
+  `401 application/problem+json` sans jeton ou avec un jeton expiré.
+- Elle a ajouté des tests d'intégration pour la connexion, les identifiants
+  incorrects uniformes, l'absence de jeton et l'expiration.
+- Elle a documenté la route et fourni les preuves rejouables demandées.
+
+**Corrections humaines éventuelles :**
+
+- Aucune à ce stade.

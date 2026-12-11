@@ -7,10 +7,12 @@ import threading
 import time
 import uuid
 from collections import deque
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 import bcrypt
+import jwt
 from fastapi import Depends, FastAPI, Header, Query, Request, Response
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from sqlalchemy import select, tuple_
@@ -30,10 +32,14 @@ RATE_LIMIT_REQUESTS = 100
 RATE_LIMIT_WINDOW_SECONDS = 60
 COURIER_LOCATION_RATE_LIMIT_REQUESTS = 30
 COURIER_LOCATION_RATE_LIMIT_WINDOW_SECONDS = 60
+JWT_ALGORITHM = "HS256"
+JWT_SECRET = "miamzy-development-jwt-signing-key-change-before-production"
+JWT_EXPIRATION_SECONDS = 15 * 60
 rate_limit_buckets: dict[str, deque[float]] = {}
 rate_limit_lock = threading.Lock()
 courier_location_rate_limit_buckets: dict[uuid.UUID, deque[float]] = {}
 courier_location_rate_limit_lock = threading.Lock()
+bearer_scheme = HTTPBearer(auto_error=False)
 
 
 class ApiProblem(Exception):
@@ -205,6 +211,26 @@ def check_courier_location_rate_limit(courier_id: uuid.UUID) -> int:
         return COURIER_LOCATION_RATE_LIMIT_REQUESTS - len(bucket)
 
 
+def unauthenticated() -> ApiProblem:
+    return ApiProblem(401, "Non authentifie", "Authentification requise.")
+
+
+def require_authenticated_user(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+) -> dict:
+    if credentials is None:
+        raise unauthenticated()
+    try:
+        return jwt.decode(
+            credentials.credentials,
+            JWT_SECRET,
+            algorithms=[JWT_ALGORITHM],
+            options={"require": ["sub", "role", "iat", "exp"]},
+        )
+    except jwt.PyJWTError:
+        raise unauthenticated()
+
+
 @app.post(
     "/v1/auth/register",
     response_model=schemas.RegisteredUser,
@@ -231,11 +257,36 @@ def register(request: schemas.RegisterRequest, db: Session = Depends(get_db)):
     return user
 
 
+@app.post("/v1/auth/login", response_model=schemas.AccessToken, response_model_by_alias=True)
+def login(request: schemas.LoginRequest, db: Session = Depends(get_db)):
+    email = request.email.strip().lower()
+    user = db.scalar(select(models.User).where(models.User.email == email))
+    password_valid = user is not None and bcrypt.checkpw(
+        request.password.encode(), user.password_hash.encode()
+    )
+    if not password_valid:
+        raise ApiProblem(401, "Identifiants invalides", "E-mail ou mot de passe invalide.")
+
+    now = datetime.now(timezone.utc)
+    expires_at = now + timedelta(seconds=JWT_EXPIRATION_SECONDS)
+    token = jwt.encode(
+        {"sub": str(user.id), "role": user.role, "iat": now, "exp": expires_at},
+        JWT_SECRET,
+        algorithm=JWT_ALGORITHM,
+    )
+    return schemas.AccessToken(
+        access_token=token,
+        token_type="Bearer",
+        expires_in=JWT_EXPIRATION_SECONDS,
+    )
+
+
 @app.get("/v1/orders", response_model=schemas.OrderListResponse, response_model_by_alias=True)
 def list_orders(
     limit: int = Query(default=DEFAULT_ORDER_PAGE_SIZE, ge=1, le=MAX_ORDER_PAGE_SIZE),
     cursor: str | None = None,
     db: Session = Depends(get_db),
+    current_user: dict = Depends(require_authenticated_user),
 ):
     statement = select(models.Order).order_by(models.Order.created_at.desc(), models.Order.id.desc())
     if cursor:
@@ -252,7 +303,11 @@ def list_orders(
 
 
 @app.get("/v1/orders/{order_id}", response_model=schemas.Order, response_model_by_alias=True)
-def get_order(order_id: uuid.UUID, db: Session = Depends(get_db)):
+def get_order(
+    order_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_authenticated_user),
+):
     order = db.scalar(
         select(models.Order)
         .where(models.Order.id == order_id)
@@ -273,6 +328,7 @@ def create_order(
     restaurant_id: uuid.UUID,
     request: schemas.CreateOrderRequest,
     db: Session = Depends(get_db),
+    current_user: dict = Depends(require_authenticated_user),
 ):
     restaurant = db.get(models.Restaurant, restaurant_id)
     if restaurant is None:
@@ -347,6 +403,7 @@ def create_payment(
     request: schemas.CreatePaymentRequest,
     idempotency_key: str = Header(alias="Idempotency-Key", min_length=1, max_length=128),
     db: Session = Depends(get_db),
+    current_user: dict = Depends(require_authenticated_user),
 ):
     fingerprint = hashlib.sha256(
         f"{order_id}:{request.method}:{request.card_token}".encode()
@@ -409,7 +466,11 @@ def create_payment(
     response_model=schemas.UserProfile,
     response_model_by_alias=True,
 )
-def get_user_profile(user_id: uuid.UUID, db: Session = Depends(get_db)):
+def get_user_profile(
+    user_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_authenticated_user),
+):
     profile = db.execute(
         select(
             models.User.id,
@@ -433,6 +494,7 @@ def update_courier_location(
     request: schemas.UpdateCourierLocationRequest,
     response: Response,
     db: Session = Depends(get_db),
+    current_user: dict = Depends(require_authenticated_user),
 ):
     remaining = check_courier_location_rate_limit(courier_id)
     response.headers["X-RateLimit-Limit"] = str(COURIER_LOCATION_RATE_LIMIT_REQUESTS)
@@ -457,7 +519,11 @@ def update_courier_location(
     response_model=schemas.CourierLocation,
     response_model_by_alias=True,
 )
-def get_courier_location(courier_id: uuid.UUID, db: Session = Depends(get_db)):
+def get_courier_location(
+    courier_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_authenticated_user),
+):
     location = db.get(models.CourierLocation, courier_id)
     if location is None:
         raise ApiProblem(

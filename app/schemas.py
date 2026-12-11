@@ -86,6 +86,17 @@ class RegisterRequest(ApiModel):
     role: str | None = None
 
 
+class LoginRequest(ApiModel):
+    email: str = Field(min_length=3, max_length=255)
+    password: str = Field(min_length=1, max_length=128)
+
+
+class AccessToken(ApiModel):
+    access_token: str = Field(alias="accessToken")
+    token_type: str = Field(alias="tokenType")
+    expires_in: int = Field(alias="expiresIn")
+
+
 class RegisteredUser(ApiModel):
     id: uuid.UUID
     first_name: str = Field(alias="firstName")
