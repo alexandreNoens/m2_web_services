@@ -302,6 +302,61 @@ def test_client_cannot_access_or_pay_another_clients_resources(client):
         assert db.get(models.Order, other_order.id).status == original_status
 
 
+def test_role_restricted_admin_and_delivery_routes(client):
+    admin_token = client.post(
+        "/v1/auth/login",
+        json={"email": "user4@example.test", "password": "MiamzyDemo123!"},
+    ).json()["accessToken"]
+    courier_token = client.post(
+        "/v1/auth/login",
+        json={"email": "user3@example.test", "password": "MiamzyDemo123!"},
+    ).json()["accessToken"]
+
+    authorization = client.headers.pop("Authorization")
+    try:
+        anonymous = client.get("/v1/admin/orders")
+    finally:
+        client.headers["Authorization"] = authorization
+    client_admin = client.get(
+        "/v1/admin/orders", headers={"Authorization": f"Bearer {admin_token}"}
+    )
+    client_forbidden = client.get("/v1/admin/orders")
+
+    assert anonymous.status_code == 401
+    assert client_forbidden.status_code == 403
+    assert client_admin.status_code == 200
+    assert len({order["userId"] for order in client_admin.json()["data"]}) > 1
+
+    courier_id = uuid.UUID("121e1ef3-e5b8-5ba5-aa4b-3caabad96ea3")
+    with SessionLocal() as db:
+        order = db.scalar(
+            select(models.Order).where(
+                models.Order.courier_id == courier_id, models.Order.status == "paid"
+            )
+        )
+        original_status = order.status
+        original_updated_at = order.updated_at
+
+    try:
+        client_delivery = client.patch(f"/v1/orders/{order.id}/delivery")
+        courier_delivery = client.patch(
+            f"/v1/orders/{order.id}/delivery",
+            headers={"Authorization": f"Bearer {courier_token}"},
+        )
+
+        assert client_delivery.status_code == 403
+        assert courier_delivery.status_code == 200
+        assert courier_delivery.json()["status"] == "delivered"
+        with SessionLocal() as db:
+            assert db.get(models.Order, order.id).status == "delivered"
+    finally:
+        with SessionLocal() as db:
+            order = db.get(models.Order, order.id)
+            order.status = original_status
+            order.updated_at = original_updated_at
+            db.commit()
+
+
 def test_order_creation_uses_the_verified_jwt_identity(client):
     payload = {
         "userId": OTHER_USER_ID,

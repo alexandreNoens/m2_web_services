@@ -290,6 +290,23 @@ La preuve compare les accès de deux clients et ne montre ni JWT ni mot de passe
 Elle est documentée dans
 [`preuves/bloc2/etape_4`](preuves/bloc2/etape_4/README.md).
 
+### Bloc 2 — Étape 5 : autorisation par rôle
+
+Les contrôles de rôle sont centralisés dans `require_roles`. La route
+`GET /v1/admin/orders` permet à l'administrateur de parcourir toutes les
+commandes ; un client reçoit `403` et un appel sans jeton reçoit `401`.
+`PATCH /v1/orders/{orderId}/delivery` est réservé au livreur affecté à la
+commande, qui doit être payée avant sa livraison.
+
+```bash
+make -C preuves/bloc2/etape_5 check
+make -C preuves/bloc2/etape_5 proof
+```
+
+La preuve compare les trois accès à la route admin et le refus d'un client sur
+la livraison. Elle est documentée dans
+[`preuves/bloc2/etape_5`](preuves/bloc2/etape_5/README.md).
+
 ## Arrêt
 
 Arrêter le serveur Uvicorn avec `Ctrl+C`, puis PostgreSQL avec :

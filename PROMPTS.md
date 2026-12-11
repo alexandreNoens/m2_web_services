@@ -302,3 +302,25 @@
 **Corrections humaines éventuelles :**
 
 - Aucune à ce stade.
+
+## Bloc 2 — Étape 5 : Autorisation par rôle
+
+**Ce qu'on a demandé à l'IA :**
+> Faire l'étape 5 du bloc 2 : centraliser l'autorisation par rôle, ajouter une
+> liste complète des commandes réservée à l'admin, permettre au seul livreur
+> affecté de livrer une commande, puis produire tests, preuves et documentation.
+
+**Ce qu'elle a réalisé :**
+
+- Elle a ajouté une dépendance `require_roles` réutilisable, qui refuse les
+  rôles non autorisés par `403` après la vérification JWT existante.
+- Elle a créé `GET /v1/admin/orders`, accessible à l'admin, refusé au client et
+  protégé par `401` sans jeton.
+- Elle a ajouté une affectation nullable de livreur aux commandes et la route
+  `PATCH /v1/orders/{orderId}/delivery`, limitée au livreur affecté.
+- Elle a ajouté les tests d'intégration, le contrat OpenAPI et une preuve
+  rejouable sans afficher de jeton ni de mot de passe.
+
+**Corrections humaines éventuelles :**
+
+- Aucune à ce stade.

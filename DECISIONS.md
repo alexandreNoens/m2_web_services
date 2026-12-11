@@ -327,3 +327,25 @@ Alternatives écartées:
 - Répondre `403` pour une ressource tierce, car cela divulgue qu'elle existe.
 - Filtrer la liste seulement dans Python après la requête SQL, car les commandes
   d'autres clients seraient alors chargées inutilement.
+
+## Bloc 2 — Étape 5 : Autorisation par rôle
+
+- Les contrôles de rôle passent par la fabrique de dépendances `require_roles`.
+  Toute nouvelle route réservée doit déclarer explicitement ses rôles autorisés ;
+  un rôle absent ou non prévu reçoit `403 application/problem+json`.
+- `GET /v1/admin/orders` est réservé au rôle `admin`. Il reprend la pagination
+  par curseur existante afin de permettre à l'administrateur de parcourir toutes
+  les commandes sans charger la table entière en une réponse.
+- `PATCH /v1/orders/{orderId}/delivery` est réservé au rôle `courier`. La
+  commande est cherchée avec l'identité du livreur issue du `sub` vérifié et son
+  affectation `courier_id` : l'identifiant de livreur ne vient jamais de l'URL ou
+  du corps de la requête.
+- L'affectation est une colonne nullable, ajoutée sans recréer les données
+  existantes. Le seed assigne une partie des commandes payées au compte livreur
+  de démonstration. Seule une commande payée peut devenir `delivered`.
+
+Alternatives écartées:
+- Contrôler le rôle dans chaque route avec une condition manuelle, car ce code
+  se dupliquerait et une nouvelle route pourrait oublier le refus.
+- Accepter n'importe quel livreur pour marquer une commande livrée, car un
+  livreur pourrait modifier une livraison qui ne lui est pas attribuée.

@@ -111,6 +111,69 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
+  /v1/admin/orders:
+    get:
+      tags: [Orders]
+      summary: Lister toutes les commandes (administrateur)
+      description: Retourne les commandes de tous les clients. Cette route est reservee au role admin.
+      parameters:
+        - in: query
+          name: limit
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - in: query
+          name: cursor
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Liste paginee de toutes les commandes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /v1/orders/{orderId}/delivery:
+    patch:
+      tags: [Orders]
+      summary: Marquer une commande comme livree
+      description: Reserve au livreur auquel la commande est attribuee.
+      parameters:
+        - in: path
+          name: orderId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Commande marquee comme livree
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Commande non payable ou deja livree
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
   /v1/restaurants/{restaurantId}/orders:
     post:
       tags: [Orders]
@@ -317,6 +380,12 @@ components:
       content:
         application/problem+json:
           schema:
+                $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: Role insuffisant ou ressource non attribuee
+      content:
+        application/problem+json:
+          schema:
             $ref: '#/components/schemas/Problem'
     ValidationError:
       description: Parametres ou corps de requete invalides
@@ -447,7 +516,7 @@ components:
           format: uuid
         status:
           type: string
-          enum: [pending_payment, paid, cancelled]
+          enum: [pending_payment, paid, delivered, cancelled]
         totalAmountCents:
           type: integer
           minimum: 0

@@ -242,6 +242,17 @@ def current_user_id(current_user: dict) -> uuid.UUID:
         raise unauthenticated()
 
 
+def require_roles(*allowed_roles: str):
+    def check_role(
+        current_user: dict = Depends(require_authenticated_user),
+    ) -> dict:
+        if current_user.get("role") not in allowed_roles:
+            raise ApiProblem(403, "Acces interdit", "Cette action n'est pas autorisee pour ce role.")
+        return current_user
+
+    return check_role
+
+
 @app.post(
     "/v1/auth/register",
     response_model=schemas.RegisteredUser,
@@ -297,7 +308,7 @@ def list_orders(
     limit: int = Query(default=DEFAULT_ORDER_PAGE_SIZE, ge=1, le=MAX_ORDER_PAGE_SIZE),
     cursor: str | None = None,
     db: Session = Depends(get_db),
-    current_user: dict = Depends(require_authenticated_user),
+    current_user: dict = Depends(require_roles("client")),
 ):
     user_id = current_user_id(current_user)
     statement = (
@@ -322,7 +333,7 @@ def list_orders(
 def get_order(
     order_id: uuid.UUID,
     db: Session = Depends(get_db),
-    current_user: dict = Depends(require_authenticated_user),
+    current_user: dict = Depends(require_roles("client")),
 ):
     user_id = current_user_id(current_user)
     order = db.scalar(
@@ -345,7 +356,7 @@ def create_order(
     restaurant_id: uuid.UUID,
     request: schemas.CreateOrderRequest,
     db: Session = Depends(get_db),
-    current_user: dict = Depends(require_authenticated_user),
+    current_user: dict = Depends(require_roles("client")),
 ):
     user_id = current_user_id(current_user)
     restaurant = db.get(models.Restaurant, restaurant_id)
@@ -418,7 +429,7 @@ def create_payment(
     request: schemas.CreatePaymentRequest,
     idempotency_key: str = Header(alias="Idempotency-Key", min_length=1, max_length=128),
     db: Session = Depends(get_db),
-    current_user: dict = Depends(require_authenticated_user),
+    current_user: dict = Depends(require_roles("client")),
 ):
     user_id = current_user_id(current_user)
     fingerprint = hashlib.sha256(
@@ -487,7 +498,7 @@ def create_payment(
 def get_user_profile(
     user_id: uuid.UUID,
     db: Session = Depends(get_db),
-    current_user: dict = Depends(require_authenticated_user),
+    current_user: dict = Depends(require_roles("client")),
 ):
     current_user_id_value = current_user_id(current_user)
     if user_id != current_user_id_value:
@@ -503,6 +514,58 @@ def get_user_profile(
     if profile is None:
         raise ApiProblem(404, "Utilisateur introuvable", "Aucun utilisateur ne correspond a cet identifiant.")
     return schemas.UserProfile.model_validate(profile)
+
+
+@app.get(
+    "/v1/admin/orders",
+    response_model=schemas.OrderListResponse,
+    response_model_by_alias=True,
+)
+def list_all_orders(
+    limit: int = Query(default=DEFAULT_ORDER_PAGE_SIZE, ge=1, le=MAX_ORDER_PAGE_SIZE),
+    cursor: str | None = None,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_roles("admin")),
+):
+    statement = select(models.Order).order_by(models.Order.created_at.desc(), models.Order.id.desc())
+    if cursor:
+        created_at, order_id = decode_cursor(cursor)
+        statement = statement.where(
+            tuple_(models.Order.created_at, models.Order.id) < tuple_(created_at, order_id)
+        )
+
+    orders = list(db.scalars(statement.limit(limit + 1)))
+    has_next_page = len(orders) > limit
+    orders = orders[:limit]
+    next_cursor = encode_cursor(orders[-1]) if has_next_page else None
+    return schemas.OrderListResponse(data=orders, next_cursor=next_cursor)
+
+
+@app.patch(
+    "/v1/orders/{order_id}/delivery",
+    response_model=schemas.Order,
+    response_model_by_alias=True,
+)
+def mark_order_delivered(
+    order_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_roles("courier")),
+):
+    courier_id = current_user_id(current_user)
+    order = db.scalar(
+        select(models.Order)
+        .where(models.Order.id == order_id, models.Order.courier_id == courier_id)
+        .options(selectinload(models.Order.items))
+    )
+    if order is None:
+        raise ApiProblem(403, "Acces interdit", "Cette commande n'est pas attribuee a ce livreur.")
+    if order.status != "paid":
+        raise ApiProblem(409, "Commande non livrable", "Seule une commande payee peut etre livree.")
+
+    order.status = "delivered"
+    order.updated_at = datetime.now(timezone.utc)
+    db.commit()
+    return order
 
 
 @app.put(

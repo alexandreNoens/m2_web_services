@@ -23,11 +23,17 @@ def get_db():
 
 
 def ensure_schema():
-    """Apply the small additive schema change needed by block 2."""
+    """Apply the additive schema changes needed by block 2."""
     with engine.begin() as connection:
         connection.execute(
             text(
                 "ALTER TABLE users ADD COLUMN IF NOT EXISTS role "
                 "VARCHAR(20) NOT NULL DEFAULT 'client'"
+            )
+        )
+        connection.execute(
+            text(
+                "ALTER TABLE orders ADD COLUMN IF NOT EXISTS courier_id "
+                "UUID REFERENCES users(id)"
             )
         )

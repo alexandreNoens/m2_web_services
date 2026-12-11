@@ -88,6 +88,7 @@ def seed_database():
                 id=stable_uuid("order", index),
                 restaurant_id=restaurant.id,
                 user_id=user.id,
+                courier_id=users[2].id if status == "paid" and index % 2 else None,
                 status=status,
                 total_amount_cents=menu_item.price_cents * quantity,
                 currency="EUR",
