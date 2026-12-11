@@ -65,3 +65,25 @@ def ensure_schema():
                 "ON partner_accesses (restaurant_id)"
             )
         )
+        connection.execute(
+            text(
+                "CREATE TABLE IF NOT EXISTS partner_consents ("
+                "id UUID PRIMARY KEY, "
+                "partner_access_id UUID NOT NULL REFERENCES partner_accesses(id), "
+                "user_id UUID NOT NULL REFERENCES users(id), "
+                "created_at TIMESTAMP WITH TIME ZONE NOT NULL, "
+                "revoked_at TIMESTAMP WITH TIME ZONE)"
+            )
+        )
+        connection.execute(
+            text(
+                "CREATE INDEX IF NOT EXISTS ix_partner_consents_partner_access_id "
+                "ON partner_consents (partner_access_id)"
+            )
+        )
+        connection.execute(
+            text(
+                "CREATE INDEX IF NOT EXISTS ix_partner_consents_user_id "
+                "ON partner_consents (user_id)"
+            )
+        )

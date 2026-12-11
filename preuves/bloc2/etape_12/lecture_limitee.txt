@@ -1,0 +1,2 @@
+Lecture des commandes du client consentant : 200
+Lecture des commandes d un autre client : 403

@@ -1,0 +1,3 @@
+Ecran d autorisation : 200
+Texte affiche : Cette application souhaite lire vos commandes
+Actions affichees : Refuser / Autoriser

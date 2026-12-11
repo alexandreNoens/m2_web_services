@@ -436,6 +436,27 @@ forme `userN@example.test` et leur mot de passe de démonstration est
 La sortie de preuve est documentée dans
 [`preuves/bloc2/etape_11`](preuves/bloc2/etape_11/README.md).
 
+### Bloc 2 — Étape 12 : écran d'autorisation partenaire
+
+Un client connecté ouvre `GET /v1/consents/partner-accesses/{accessId}` pour
+voir l'écran « Cette application souhaite lire vos commandes : Refuser /
+Autoriser ». L'écran utilise le jeton de la session du client, conservé côté
+navigateur, et ne l'affiche jamais. `POST .../authorize` émet alors un jeton
+partenaire limité à la lecture des commandes de ce seul client.
+
+Le client peut retirer son accord avec `DELETE
+/v1/consents/partner-accesses/{accessId}`. La vérification du consentement est
+faite en base à chaque lecture partenaire, donc le jeton déjà émis est refusé
+immédiatement après révocation.
+
+```bash
+make -C preuves/bloc2/etape_12 check
+make -C preuves/bloc2/etape_12 proof
+```
+
+Le parcours autorisation, accès limité et révocation est documenté dans
+[`preuves/bloc2/etape_12`](preuves/bloc2/etape_12/README.md).
+
 ## Arrêt
 
 Arrêter le serveur Uvicorn avec `Ctrl+C`, puis PostgreSQL avec :

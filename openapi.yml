@@ -271,6 +271,111 @@ paths:
         '422':
           $ref: '#/components/responses/ValidationError'
 
+  /v1/consents/partner-accesses/{accessId}:
+    get:
+      tags: [Authentication]
+      summary: Afficher l'ecran d'autorisation partenaire
+      description: Ecran HTML presente au client authentifie avant son accord.
+      parameters:
+        - in: path
+          name: accessId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Ecran Refuser ou Autoriser
+          content:
+            text/html:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    delete:
+      tags: [Authentication]
+      summary: Revoquer son consentement partenaire
+      parameters:
+        - in: path
+          name: accessId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Consentement revoque
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /v1/consents/partner-accesses/{accessId}/authorize:
+    post:
+      tags: [Authentication]
+      summary: Autoriser un partenaire a lire ses commandes
+      parameters:
+        - in: path
+          name: accessId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '201':
+          description: Jeton partenaire limite au client consentant
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerConsentToken'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /v1/consents/partner-accesses/{accessId}/refuse:
+    post:
+      tags: [Authentication]
+      summary: Refuser l'acces partenaire
+      parameters:
+        - in: path
+          name: accessId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Aucun consentement cree
+
+  /v1/partner/users/{userId}/orders:
+    get:
+      tags: [Orders]
+      summary: Lister les commandes d'un client consentant
+      description: Requiert un jeton partenaire user-orders:read limite a ce client.
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Commandes du seul client ayant donne son accord
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
   /v1/orders/{orderId}/delivery:
     patch:
       tags: [Orders]
@@ -615,6 +720,15 @@ components:
               type: string
               format: uuid
             restaurantId:
+              type: string
+              format: uuid
+    PartnerConsentToken:
+      allOf:
+        - $ref: '#/components/schemas/AccessToken'
+        - type: object
+          required: [consentId]
+          properties:
+            consentId:
               type: string
               format: uuid
     Problem:

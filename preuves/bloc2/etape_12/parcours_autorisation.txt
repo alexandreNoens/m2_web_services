@@ -1,0 +1,10 @@
+============================= test session starts ==============================
+platform linux -- Python 3.11.9, pytest-8.3.4, pluggy-1.7.0 -- /home/alexandre/dev/ynov/m2/web_services/.venv/bin/python
+cachedir: .pytest_cache
+rootdir: /home/alexandre/dev/ynov/m2/web_services
+plugins: anyio-4.16.0
+collecting ... collected 7 items / 6 deselected / 1 selected
+
+tests/test_security.py::test_client_consent_limits_partner_token_and_revocation PASSED [100%]
+
+================= 1 passed, 6 deselected, 4 warnings in 2.49s ==================
