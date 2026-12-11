@@ -301,3 +301,29 @@ Alternatives écartées:
 - Les preuves rejouent la modification locale du rôle vers `admin`, un jeton non
   signé et un jeton produit avec une clé aléatoire distincte. Les jetons et les
   clés ne sont pas écrits dans les sorties ni les captures.
+
+## Bloc 2 — Étape 4 : Autorisation par propriétaire
+
+- L'identité de l'appelant est exclusivement le claim `sub` du JWT déjà vérifié.
+  Aucun `userId` envoyé dans un chemin ou dans un corps JSON ne décide de
+  l'utilisateur utilisé dans une requête SQL.
+- `GET /v1/orders` ajoute systématiquement le filtre `orders.user_id = sub`.
+  `GET /v1/orders/{orderId}` et `POST /v1/orders/{orderId}/payments` cherchent
+  aussi la commande avec ces deux critères. Un identifiant tiers ne peut donc ni
+  être lu ni payé.
+- La route historique de création conserve le champ requis `userId` pour ne pas
+  casser le contrat TP 1, mais elle ignore sa valeur et associe la commande au
+  `sub` vérifié. Une tentative d'usurpation dans le corps reste ainsi sans effet.
+- Le profil ne peut être lu que lorsque son identifiant correspond au `sub`
+  vérifié. Une ressource tierce reçoit `404` avec le même document Problem
+  Details qu'une ressource absente. Ce choix évite de confirmer l'existence d'un
+  compte ou d'une commande à un autre client.
+- Les droits spécifiques des livreurs et administrateurs restent hors du périmètre
+  de cette étape : ils seront centralisés à l'étape 5.
+
+Alternatives écartées:
+- Faire confiance à `userId` dans le corps de création, car un client pourrait
+  créer une commande au nom d'un autre compte.
+- Répondre `403` pour une ressource tierce, car cela divulgue qu'elle existe.
+- Filtrer la liste seulement dans Python après la requête SQL, car les commandes
+  d'autres clients seraient alors chargées inutilement.

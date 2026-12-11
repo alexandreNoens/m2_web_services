@@ -50,7 +50,8 @@ paths:
       tags: [Orders]
       summary: Lister les commandes
       description: |
-        Retourne les commandes les plus recentes avec une pagination par curseur.
+        Retourne uniquement les commandes du client authentifie, les plus recentes,
+        avec une pagination par curseur.
         Une limite superieure a 100 est refusee avec une reponse 422.
       parameters:
         - in: query
@@ -86,6 +87,7 @@ paths:
     get:
       tags: [Orders]
       summary: Consulter une commande
+      description: Retourne la commande seulement si elle appartient au client authentifie.
       parameters:
         - in: path
           name: orderId
@@ -114,7 +116,8 @@ paths:
       tags: [Orders]
       summary: Creer une commande dans un restaurant
       description: |
-        Les prix et le montant total sont calcules par le serveur a partir des
+        La commande est rattachee au client authentifie : `userId` est conserve
+        dans le corps pour compatibilite mais sa valeur est ignoree. Les prix et le montant total sont calcules par le serveur a partir des
         articles en base. Le champ facultatif promoCode applique la remise
         correspondante au montant total. Son absence conserve exactement le
         comportement historique de la version 1.
@@ -162,7 +165,8 @@ paths:
       tags: [Payments]
       summary: Payer une commande
       description: |
-        Enregistre un paiement pour une commande non annulee.
+        Enregistre un paiement pour une commande non annulee appartenant au client
+        authentifie.
         Le client fournit une cle d'idempotence unique pour chaque paiement.
         Rejouer la meme requete avec la meme cle renvoie exactement la meme
         reponse sans creer un second paiement. Une cle differente est traitee
@@ -220,7 +224,7 @@ paths:
     get:
       tags: [Users]
       summary: Consulter le profil d'un utilisateur
-      description: Retourne seulement les champs utiles a l'application (pas de donnees sensibles).
+      description: Retourne seulement le propre profil du client authentifie et sans donnees sensibles.
       parameters:
         - in: path
           name: userId

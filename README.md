@@ -273,6 +273,23 @@ make -C preuves/bloc2/etape_3 other-key-token
 Les preuves rejouables et les trois captures sans jeton ni clé sont dans
 [`preuves/bloc2/etape_3`](preuves/bloc2/etape_3/README.md).
 
+### Bloc 2 — Étape 4 : autorisation par propriétaire
+
+Le `sub` du JWT vérifié est l'unique source de l'identité du client. La liste
+`GET /v1/orders` est filtrée sur cette identité. La lecture, le paiement d'une
+commande et la lecture d'un profil tiers renvoient `404` afin de ne pas révéler
+si la ressource existe. Lors de la création d'une commande, la valeur `userId`
+historique est ignorée et la commande est toujours rattachée au client du JWT.
+
+```bash
+make -C preuves/bloc2/etape_4 check
+make -C preuves/bloc2/etape_4 proof
+```
+
+La preuve compare les accès de deux clients et ne montre ni JWT ni mot de passe.
+Elle est documentée dans
+[`preuves/bloc2/etape_4`](preuves/bloc2/etape_4/README.md).
+
 ## Arrêt
 
 Arrêter le serveur Uvicorn avec `Ctrl+C`, puis PostgreSQL avec :

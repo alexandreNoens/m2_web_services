@@ -235,6 +235,13 @@ def require_authenticated_user(
         raise unauthenticated()
 
 
+def current_user_id(current_user: dict) -> uuid.UUID:
+    try:
+        return uuid.UUID(current_user["sub"])
+    except (KeyError, ValueError):
+        raise unauthenticated()
+
+
 @app.post(
     "/v1/auth/register",
     response_model=schemas.RegisteredUser,
@@ -292,7 +299,12 @@ def list_orders(
     db: Session = Depends(get_db),
     current_user: dict = Depends(require_authenticated_user),
 ):
-    statement = select(models.Order).order_by(models.Order.created_at.desc(), models.Order.id.desc())
+    user_id = current_user_id(current_user)
+    statement = (
+        select(models.Order)
+        .where(models.Order.user_id == user_id)
+        .order_by(models.Order.created_at.desc(), models.Order.id.desc())
+    )
     if cursor:
         created_at, order_id = decode_cursor(cursor)
         statement = statement.where(
@@ -312,9 +324,10 @@ def get_order(
     db: Session = Depends(get_db),
     current_user: dict = Depends(require_authenticated_user),
 ):
+    user_id = current_user_id(current_user)
     order = db.scalar(
         select(models.Order)
-        .where(models.Order.id == order_id)
+        .where(models.Order.id == order_id, models.Order.user_id == user_id)
         .options(selectinload(models.Order.items))
     )
     if order is None:
@@ -334,14 +347,12 @@ def create_order(
     db: Session = Depends(get_db),
     current_user: dict = Depends(require_authenticated_user),
 ):
+    user_id = current_user_id(current_user)
     restaurant = db.get(models.Restaurant, restaurant_id)
     if restaurant is None:
         raise ApiProblem(404, "Restaurant introuvable", "Aucun restaurant ne correspond a cet identifiant.")
     if not restaurant.is_open:
         raise ApiProblem(409, "Restaurant ferme", "Ce restaurant ne prend pas de commandes actuellement.")
-    if db.get(models.User, request.user_id) is None:
-        raise ApiProblem(404, "Utilisateur introuvable", "Aucun utilisateur ne correspond a cet identifiant.")
-
     requested_ids = {item.menu_item_id for item in request.items}
     menu_items = {
         item.id: item
@@ -383,7 +394,7 @@ def create_order(
     order = models.Order(
         id=uuid.uuid4(),
         restaurant_id=restaurant_id,
-        user_id=request.user_id,
+        user_id=user_id,
         status="pending_payment",
         total_amount_cents=total,
         currency="EUR",
@@ -409,6 +420,7 @@ def create_payment(
     db: Session = Depends(get_db),
     current_user: dict = Depends(require_authenticated_user),
 ):
+    user_id = current_user_id(current_user)
     fingerprint = hashlib.sha256(
         f"{order_id}:{request.method}:{request.card_token}".encode()
     ).hexdigest()
@@ -424,7 +436,9 @@ def create_payment(
             )
         return existing
 
-    order = db.get(models.Order, order_id)
+    order = db.scalar(
+        select(models.Order).where(models.Order.id == order_id, models.Order.user_id == user_id)
+    )
     if order is None:
         raise ApiProblem(404, "Commande introuvable", "Aucune commande ne correspond a cet identifiant.")
     if order.status == "cancelled":
@@ -475,6 +489,9 @@ def get_user_profile(
     db: Session = Depends(get_db),
     current_user: dict = Depends(require_authenticated_user),
 ):
+    current_user_id_value = current_user_id(current_user)
+    if user_id != current_user_id_value:
+        raise ApiProblem(404, "Utilisateur introuvable", "Aucun utilisateur ne correspond a cet identifiant.")
     profile = db.execute(
         select(
             models.User.id,

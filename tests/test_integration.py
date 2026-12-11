@@ -17,6 +17,7 @@ from app.seed import seed_database
 
 RESTAURANT_ID = "abedf6ef-f9d1-5e09-a215-9b8530374385"
 USER_ID = "c0717134-f8ba-57b2-a72a-2ea5ea7b14f3"
+OTHER_USER_ID = "5a719c3f-0d1f-5ca0-8434-83b3634fd2c6"
 MENU_ITEM_ID = "b7138268-6bcf-5175-804d-c83bd11cf13c"
 ORDER_ID = "4c637586-ea95-55b6-8910-b6254e8b2b8c"
 MISSING_ORDER_ID = "00000000-0000-0000-0000-000000000000"
@@ -146,9 +147,9 @@ def test_order_list_is_bounded_and_rejects_oversized_limit(client):
     assert response.headers["content-type"] == "application/json"
     body = response.json()
     assert set(body) == {"data", "nextCursor"}
-    assert len(body["data"]) == 100
-    assert isinstance(body["nextCursor"], str) and body["nextCursor"]
+    assert 1 <= len(body["data"]) <= 100
     assert all(set(order) == ORDER_SUMMARY_KEYS for order in body["data"])
+    assert all(order["userId"] == USER_ID for order in body["data"])
     assert all(uuid.UUID(order["id"]) and order["currency"] == "EUR" for order in body["data"])
 
     for requested_limit in (101, 100_000):
@@ -277,6 +278,49 @@ def test_public_profile_and_order_do_not_leak_user_secrets(client):
     assert forbidden_keys.isdisjoint(all_keys(order))
     serialized_responses = json.dumps([profile, order])
     assert all(secret not in serialized_responses for secret in secrets)
+
+
+def test_client_cannot_access_or_pay_another_clients_resources(client):
+    with SessionLocal() as db:
+        other_order = db.scalar(
+            select(models.Order).where(models.Order.user_id == uuid.UUID(OTHER_USER_ID))
+        )
+        original_status = other_order.status
+
+    other_order_response = client.get(f"/v1/orders/{other_order.id}")
+    other_profile_response = client.get(f"/v1/users/{OTHER_USER_ID}/profile")
+    payment_response = client.post(
+        f"/v1/orders/{other_order.id}/payments",
+        headers={"Idempotency-Key": f"forbidden-payment-{uuid.uuid4()}"},
+        json={"method": "card", "cardToken": "tok_forbidden"},
+    )
+
+    assert other_order_response.status_code == 404
+    assert other_profile_response.status_code == 404
+    assert payment_response.status_code == 404
+    with SessionLocal() as db:
+        assert db.get(models.Order, other_order.id).status == original_status
+
+
+def test_order_creation_uses_the_verified_jwt_identity(client):
+    payload = {
+        "userId": OTHER_USER_ID,
+        "items": [{"menuItemId": MENU_ITEM_ID, "quantity": 1}],
+    }
+    created_order_id = None
+    try:
+        response = client.post(f"/v1/restaurants/{RESTAURANT_ID}/orders", json=payload)
+        assert response.status_code == 201
+        created_order_id = uuid.UUID(response.json()["id"])
+        assert response.json()["userId"] == USER_ID
+        with SessionLocal() as db:
+            assert db.get(models.Order, created_order_id).user_id == uuid.UUID(USER_ID)
+    finally:
+        if created_order_id is not None:
+            with SessionLocal() as db:
+                db.execute(delete(models.OrderItem).where(models.OrderItem.order_id == created_order_id))
+                db.execute(delete(models.Order).where(models.Order.id == created_order_id))
+                db.commit()
 
 
 def test_registration_forces_client_role_and_never_exposes_password(client):

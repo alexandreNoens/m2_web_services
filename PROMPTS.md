@@ -281,3 +281,24 @@
 **Corrections humaines éventuelles :**
 
 - Aucune à ce stade.
+
+## Bloc 2 — Étape 4 : Autorisation par propriétaire
+
+**Ce qu'on a demandé à l'IA :**
+> Implémenter uniquement l'étape 4 du bloc 2 : restreindre les commandes et le
+> profil au propriétaire identifié par le JWT vérifié, refuser les ressources
+> tierces, créer les tests et preuves rejouables, puis documenter les choix.
+
+**Ce qu'elle a réalisé :**
+
+- Elle a filtré les listes et recherches de commandes avec le `sub` validé du JWT.
+- Elle a refusé en `404` la lecture, le paiement et le profil d'un autre client,
+  sans modification de la commande visée.
+- Elle a conservé `userId` pour la compatibilité du contrat TP 1 tout en ignorant
+  sa valeur à la création au profit de l'identité authentifiée.
+- Elle a ajouté des tests d'intégration et une preuve Make comparant deux comptes,
+  sans afficher de jeton ou de mot de passe.
+
+**Corrections humaines éventuelles :**
+
+- Aucune à ce stade.
