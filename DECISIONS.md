@@ -287,3 +287,17 @@ Alternatives écartées:
   trop longtemps.
 - Décoder le payload sans valider sa signature, car son contenu pourrait alors être
   falsifié.
+
+## Bloc 2 — Étape 3 : Vérification cryptographique du JWT
+
+- La dépendance d'authentification vérifie explicitement la signature et
+  l'expiration avec `jwt.decode`. Elle n'extrait jamais le payload pour établir
+  l'identité avant cette vérification.
+- Seul HS256 est accepté dans une liste d'algorithmes fermée. Un header `alg:
+  none`, un autre algorithme, une signature absente ou une signature faite avec
+  une autre clé sont donc refusés en `401`.
+- Les claims `sub`, `role`, `iat` et `exp` restent obligatoires. Les contrôles
+  d'autorisation des étapes ultérieures ne reçoivent qu'un payload vérifié.
+- Les preuves rejouent la modification locale du rôle vers `admin`, un jeton non
+  signé et un jeton produit avec une clé aléatoire distincte. Les jetons et les
+  clés ne sont pas écrits dans les sorties ni les captures.

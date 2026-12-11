@@ -259,3 +259,25 @@
 **Corrections humaines éventuelles :**
 
 - Aucune à ce stade.
+
+## Bloc 2 — Étape 3 : Vérification cryptographique du JWT
+
+**Ce qu'on a demandé à l'IA :**
+> Faire l'étape 3 : vérifier systématiquement signature, algorithme et
+> expiration des JWT, refuser un rôle modifié, un jeton non signé et une autre
+> clé, puis produire les tests et preuves rejouables.
+
+**Ce qu'elle a réalisé :**
+
+- Elle a rendu explicites les validations de signature et d'expiration dans la
+  dépendance JWT, avec HS256 comme seul algorithme accepté.
+- Elle a ajouté un test d'intégration qui modifie le rôle sans recalculer la
+  signature, construit un jeton `alg: none` et signe un jeton avec une autre clé.
+- Elle a créé une commande de preuve par attaque, des captures sans valeur de
+  jeton ou de clé, et la commande globale `make check`.
+- Elle a complété le README et le journal de décisions avec le refus `401` et la
+  règle interdisant toute authentification sur un payload non vérifié.
+
+**Corrections humaines éventuelles :**
+
+- Aucune à ce stade.

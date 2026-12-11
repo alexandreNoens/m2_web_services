@@ -225,7 +225,11 @@ def require_authenticated_user(
             credentials.credentials,
             JWT_SECRET,
             algorithms=[JWT_ALGORITHM],
-            options={"require": ["sub", "role", "iat", "exp"]},
+            options={
+                "require": ["sub", "role", "iat", "exp"],
+                "verify_signature": True,
+                "verify_exp": True,
+            },
         )
     except jwt.PyJWTError:
         raise unauthenticated()

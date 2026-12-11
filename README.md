@@ -256,6 +256,23 @@ make -C preuves/bloc2/etape_2 login
 Les preuves de connexion, de refus sans jeton et de refus d'un jeton expiré sont
 documentées dans [`preuves/bloc2/etape_2`](preuves/bloc2/etape_2/README.md).
 
+### Bloc 2 — Étape 3 : vérification cryptographique du JWT
+
+Chaque Bearer est décodé avec validation obligatoire de sa signature, de
+l'algorithme HS256 autorisé et de son expiration. Une modification du payload,
+un jeton non signé ou un jeton signé avec une autre clé reçoit `401
+application/problem+json`.
+
+```bash
+make -C preuves/bloc2/etape_3 check
+make -C preuves/bloc2/etape_3 role-tampered
+make -C preuves/bloc2/etape_3 unsigned-token
+make -C preuves/bloc2/etape_3 other-key-token
+```
+
+Les preuves rejouables et les trois captures sans jeton ni clé sont dans
+[`preuves/bloc2/etape_3`](preuves/bloc2/etape_3/README.md).
+
 ## Arrêt
 
 Arrêter le serveur Uvicorn avec `Ctrl+C`, puis PostgreSQL avec :

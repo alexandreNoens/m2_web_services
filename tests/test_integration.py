@@ -1,5 +1,6 @@
 import json
 import uuid
+from base64 import urlsafe_b64decode, urlsafe_b64encode
 from datetime import datetime, timedelta, timezone
 
 import bcrypt
@@ -111,6 +112,31 @@ def test_tp1_routes_require_a_valid_non_expired_token(client):
     )
     expired = client.get("/v1/orders", headers={"Authorization": f"Bearer {expired_token}"})
     assert expired.status_code == 401
+
+
+def test_tampered_unsigned_and_other_key_jwts_are_rejected(client):
+    valid_token = client.post(
+        "/v1/auth/login",
+        json={"email": "user1@example.test", "password": "MiamzyDemo123!"},
+    ).json()["accessToken"]
+    header, encoded_payload, signature = valid_token.split(".")
+    padding = "=" * (-len(encoded_payload) % 4)
+    payload = json.loads(urlsafe_b64decode(encoded_payload + padding))
+    payload["role"] = "admin"
+    altered_payload = urlsafe_b64encode(
+        json.dumps(payload, separators=(",", ":")).encode()
+    ).decode().rstrip("=")
+    role_tampered_token = f"{header}.{altered_payload}.{signature}"
+
+    unsigned_header = urlsafe_b64encode(b'{"alg":"none","typ":"JWT"}').decode().rstrip("=")
+    unsigned_token = f"{unsigned_header}.{altered_payload}."
+    other_key_token = jwt.encode(payload, "not-the-api-signing-key", algorithm=JWT_ALGORITHM)
+
+    for token in (role_tampered_token, unsigned_token, other_key_token):
+        response = client.get("/v1/orders", headers={"Authorization": f"Bearer {token}"})
+        assert response.status_code == 401
+        assert response.headers["content-type"] == "application/problem+json"
+        assert response.json()["title"] == "Non authentifie"
 
 
 def test_order_list_is_bounded_and_rejects_oversized_limit(client):
