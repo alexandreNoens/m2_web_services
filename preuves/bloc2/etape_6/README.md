@@ -19,4 +19,4 @@ de passe. Ni les mots de passe ni les jetons ne sont affichés par la preuve.
 
 ## Capture
 
-- [Résultat rejouable des six tentatives](force_brute.txt)
+- [Résultat rejouable des six tentatives](force_brute.png)
