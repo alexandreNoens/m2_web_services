@@ -115,6 +115,10 @@ class PartnerAccessToken(AccessToken):
     restaurant_id: uuid.UUID = Field(alias="restaurantId")
 
 
+class PartnerConsentToken(AccessToken):
+    consent_id: uuid.UUID = Field(alias="consentId")
+
+
 class RegisteredUser(ApiModel):
     id: uuid.UUID
     first_name: str = Field(alias="firstName")

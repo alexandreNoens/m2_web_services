@@ -115,6 +115,7 @@ def seed_database():
             models.Payment,
             models.OrderItem,
             models.Order,
+            models.PartnerConsent,
             models.PartnerAccess,
             models.CourierLocation,
             models.Courier,

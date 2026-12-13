@@ -477,5 +477,29 @@ Alternatives écartées:
 - Limiter les tests de sécurité aux seuls codes HTTP, car un refus pourrait
   masquer une écriture en base effectuée avant le contrôle.
 - Faire tourner les tests de sécurité contre une base en mémoire ou des mocks,
-  car les autorisations et les effets persistants doivent être vérifiés avec le
-  même PostgreSQL que l'API.
+ car les autorisations et les effets persistants doivent être vérifiés avec le
+ même PostgreSQL que l'API.
+
+## Bloc 2 — Étape 12 : Écran d'autorisation partenaire
+
+- Un accès partenaire existant représente l'application qui demande l'accès.
+  Le client authentifié voit son nom sur une page HTML et choisit explicitement
+  `Refuser` ou `Autoriser`.
+- Une autorisation crée un consentement persistant lié à un seul client et à un
+  seul accès partenaire. Le JWT émis contient le scope fermé
+  `user-orders:read`, l'identifiant du client et le `jti` du consentement, sans
+  information sensible supplémentaire.
+- La route partenaire dédiée compare l'identifiant du chemin à celui du
+  consentement avant de lire les commandes. Le jeton ne peut donc pas lire les
+  commandes d'un autre client ni appeler les routes d'écriture cliente.
+- Le client révoque son propre consentement avec une route dédiée. La dépendance
+  vérifie son état en base à chaque requête : la révocation prend effet sans
+  attendre l'expiration du JWT.
+
+Alternatives écartées:
+
+- Un jeton autonome sans consentement persisté, car il resterait valide jusqu'à
+  son expiration après le retrait de l'accord.
+- Réutiliser le jeton partenaire limité au restaurant de l'étape 10, car il
+  donne accès à toutes les commandes du restaurant et ne répond pas au
+  consentement individuel du client.

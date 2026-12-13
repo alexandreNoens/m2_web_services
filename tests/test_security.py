@@ -182,3 +182,41 @@ def test_registration_cannot_elevate_role(client):
             if user is not None:
                 db.delete(user)
                 db.commit()
+
+
+def test_client_consent_limits_partner_token_and_revocation(client):
+    admin_token = client.post(
+        "/v1/auth/login",
+        json={"email": "user4@example.test", "password": "MiamzyDemo123!"},
+    ).json()["accessToken"]
+    created_access = client.post(
+        "/v1/admin/partner-accesses",
+        headers={"Authorization": f"Bearer {admin_token}"},
+        json={"name": "Statistiques Miamzy", "restaurantId": RESTAURANT_ID},
+    )
+    assert created_access.status_code == 201
+    access_id = created_access.json()["partnerAccessId"]
+
+    screen = client.get(f"/v1/consents/partner-accesses/{access_id}")
+    assert screen.status_code == 200
+    assert "Cette application souhaite lire vos commandes" in screen.text
+    assert "Refuser" in screen.text and "Autoriser" in screen.text
+
+    authorized = client.post(f"/v1/consents/partner-accesses/{access_id}/authorize")
+    assert authorized.status_code == 201
+    partner_headers = {"Authorization": f"Bearer {authorized.json()['accessToken']}"}
+
+    allowed = client.get(f"/v1/partner/users/{USER_ID}/orders", headers=partner_headers)
+    other_user = client.get(
+        f"/v1/partner/users/{OTHER_USER_ID}/orders", headers=partner_headers
+    )
+    assert allowed.status_code == 200
+    assert all(order["userId"] == USER_ID for order in allowed.json()["data"])
+    assert other_user.status_code == 403
+
+    revoked = client.delete(f"/v1/consents/partner-accesses/{access_id}")
+    refused_after_revocation = client.get(
+        f"/v1/partner/users/{USER_ID}/orders", headers=partner_headers
+    )
+    assert revoked.status_code == 204
+    assert refused_after_revocation.status_code == 403

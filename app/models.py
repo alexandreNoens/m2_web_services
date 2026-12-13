@@ -67,6 +67,18 @@ class PartnerAccess(Base):
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class PartnerConsent(Base):
+    __tablename__ = "partner_consents"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    partner_access_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("partner_accesses.id"), index=True
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 class Courier(Base):
     __tablename__ = "couriers"
 

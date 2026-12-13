@@ -458,3 +458,26 @@
 **Corrections humaines éventuelles :**
 
 - Aucune à ce stade.
+
+## Bloc 2 — Étape 12 : Écran d'autorisation partenaire
+
+**Ce qu'on a demandé à l'IA :**
+
+> Faire l'étape 12 bonus du bloc 2 : afficher l'accord explicite du client pour
+> une application partenaire, émettre un jeton limité à ses seules commandes,
+> permettre la révocation immédiate, puis ajouter test, preuve et documentation.
+
+**Ce qu'elle a réalisé :**
+
+- Elle a ajouté un écran HTML avec les actions Refuser et Autoriser, servi à un
+  client déjà authentifié.
+- Elle a persisté le consentement séparément de l'accès partenaire et émet un
+  JWT au scope `user-orders:read`, limité à un seul identifiant client.
+- Elle a ajouté une route partenaire de lecture qui refuse tout autre client et
+  une révocation contrôlée par le propriétaire du consentement.
+- Elle a ajouté un test du parcours complet, de la page à la révocation, ainsi
+  que les commandes de preuve et la documentation.
+
+**Corrections humaines éventuelles :**
+
+- Aucune à ce stade.

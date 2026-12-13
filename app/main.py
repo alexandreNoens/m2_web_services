@@ -9,6 +9,7 @@ import time
 import uuid
 from collections import deque
 from datetime import datetime, timedelta, timezone
+from html import escape
 
 import bcrypt
 import jwt
@@ -16,6 +17,7 @@ from fastapi import Depends, FastAPI, Header, Query, Request, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from fastapi.responses import HTMLResponse
 from sqlalchemy import select, tuple_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
@@ -275,6 +277,31 @@ def require_partner_access(
     return access
 
 
+def active_partner_access(access_id: uuid.UUID, db: Session) -> models.PartnerAccess:
+    access = db.get(models.PartnerAccess, access_id)
+    if access is None or access.revoked_at is not None:
+        raise ApiProblem(404, "Partenaire introuvable", "Cet acces partenaire n'est plus disponible.")
+    return access
+
+
+def require_partner_consent(
+    current_user: dict = Depends(require_authenticated_user),
+    db: Session = Depends(get_db),
+) -> models.PartnerConsent:
+    if current_user.get("role") != "partner" or current_user.get("scope") != "user-orders:read":
+        raise ApiProblem(403, "Acces interdit", "Ce jeton ne donne pas acces aux commandes d'un client.")
+    try:
+        consent_id = uuid.UUID(current_user["jti"])
+        user_id = uuid.UUID(current_user["userId"])
+    except (KeyError, ValueError):
+        raise ApiProblem(403, "Acces interdit", "Ce jeton partenaire est invalide.")
+    consent = db.get(models.PartnerConsent, consent_id)
+    if consent is None or consent.revoked_at is not None or consent.user_id != user_id:
+        raise ApiProblem(403, "Acces interdit", "Le consentement est revoque ou invalide.")
+    active_partner_access(consent.partner_access_id, db)
+    return consent
+
+
 @app.post(
     "/v1/auth/register",
     response_model=schemas.RegisteredUser,
@@ -444,6 +471,160 @@ def list_partner_restaurant_orders(
     statement = (
         select(models.Order)
         .where(models.Order.restaurant_id == restaurant_id)
+        .order_by(models.Order.created_at.desc(), models.Order.id.desc())
+    )
+    if cursor:
+        created_at, order_id = decode_cursor(cursor)
+        statement = statement.where(
+            tuple_(models.Order.created_at, models.Order.id) < tuple_(created_at, order_id)
+        )
+    orders = list(db.scalars(statement.limit(limit + 1)))
+    has_next_page = len(orders) > limit
+    orders = orders[:limit]
+    return schemas.OrderListResponse(
+        data=orders,
+        next_cursor=encode_cursor(orders[-1]) if has_next_page else None,
+    )
+
+
+@app.get("/v1/consents/partner-accesses/{access_id}", response_class=HTMLResponse)
+def partner_consent_screen(
+    access_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_roles("client")),
+):
+    access = active_partner_access(access_id, db)
+    application_name = escape(access.name)
+    return HTMLResponse(
+        f"""<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Autorisation partenaire</title></head><body>
+<main><h1>Autoriser {application_name}</h1>
+<p>Cette application souhaite lire vos commandes.</p>
+<button id="refuse" type="button">Refuser</button>
+<button id="authorize" type="button">Autoriser</button>
+<p id="result" role="status"></p></main>
+<script>
+const token = sessionStorage.getItem('accessToken');
+const headers = token ? {{Authorization: `Bearer ${{token}}`}} : {{}};
+const result = document.getElementById('result');
+async function send(path, method) {{
+  if (!token) {{ result.textContent = 'Connectez-vous avant de continuer.'; return; }}
+  const response = await fetch(path, {{method, headers}});
+  if (response.status === 204) {{ result.textContent = 'Accès refusé.'; return; }}
+  if (!response.ok) {{ result.textContent = 'Cette action a été refusée.'; return; }}
+  const consent = await response.json();
+  result.textContent = 'Accès autorisé. Jeton émis pour cette application.';
+  sessionStorage.setItem('partnerAccessToken', consent.accessToken);
+}}
+document.getElementById('refuse').onclick = () => send(location.pathname + '/refuse', 'POST');
+document.getElementById('authorize').onclick = () => send(location.pathname + '/authorize', 'POST');
+</script></body></html>"""
+    )
+
+
+@app.post(
+    "/v1/consents/partner-accesses/{access_id}/authorize",
+    response_model=schemas.PartnerConsentToken,
+    response_model_by_alias=True,
+    status_code=201,
+)
+def authorize_partner_access(
+    access_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_roles("client")),
+):
+    access = active_partner_access(access_id, db)
+    user_id = current_user_id(current_user)
+    now = datetime.now(timezone.utc)
+    existing_consents = list(
+        db.scalars(
+            select(models.PartnerConsent).where(
+                models.PartnerConsent.partner_access_id == access.id,
+                models.PartnerConsent.user_id == user_id,
+                models.PartnerConsent.revoked_at.is_(None),
+            )
+        )
+    )
+    for consent in existing_consents:
+        consent.revoked_at = now
+    consent = models.PartnerConsent(
+        id=uuid.uuid4(), partner_access_id=access.id, user_id=user_id, created_at=now
+    )
+    db.add(consent)
+    db.commit()
+    expires_at = now + timedelta(seconds=JWT_EXPIRATION_SECONDS)
+    token = jwt.encode(
+        {
+            "sub": str(access.id),
+            "role": "partner",
+            "scope": "user-orders:read",
+            "userId": str(user_id),
+            "jti": str(consent.id),
+            "iat": now,
+            "exp": expires_at,
+        },
+        JWT_SECRET,
+        algorithm=JWT_ALGORITHM,
+    )
+    return schemas.PartnerConsentToken(
+        consent_id=consent.id,
+        access_token=token,
+        token_type="Bearer",
+        expires_in=JWT_EXPIRATION_SECONDS,
+    )
+
+
+@app.post("/v1/consents/partner-accesses/{access_id}/refuse", status_code=204)
+def refuse_partner_access(
+    access_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_roles("client")),
+):
+    active_partner_access(access_id, db)
+
+
+@app.delete("/v1/consents/partner-accesses/{access_id}", status_code=204)
+def revoke_partner_consent(
+    access_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: dict = Depends(require_roles("client")),
+):
+    user_id = current_user_id(current_user)
+    consents = list(
+        db.scalars(
+            select(models.PartnerConsent).where(
+                models.PartnerConsent.partner_access_id == access_id,
+                models.PartnerConsent.user_id == user_id,
+                models.PartnerConsent.revoked_at.is_(None),
+            )
+        )
+    )
+    if not consents:
+        raise ApiProblem(404, "Consentement introuvable", "Aucun consentement actif ne correspond a cet acces.")
+    now = datetime.now(timezone.utc)
+    for consent in consents:
+        consent.revoked_at = now
+    db.commit()
+
+
+@app.get(
+    "/v1/partner/users/{user_id}/orders",
+    response_model=schemas.OrderListResponse,
+    response_model_by_alias=True,
+)
+def list_consented_user_orders(
+    user_id: uuid.UUID,
+    limit: int = Query(default=DEFAULT_ORDER_PAGE_SIZE, ge=1, le=MAX_ORDER_PAGE_SIZE),
+    cursor: str | None = None,
+    db: Session = Depends(get_db),
+    consent: models.PartnerConsent = Depends(require_partner_consent),
+):
+    if user_id != consent.user_id:
+        raise ApiProblem(403, "Acces interdit", "Ce jeton est limite aux commandes d'un autre client.")
+    statement = (
+        select(models.Order)
+        .where(models.Order.user_id == user_id)
         .order_by(models.Order.created_at.desc(), models.Order.id.desc())
     )
     if cursor:
