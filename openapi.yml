@@ -12,18 +12,86 @@ servers:
   - url: http://localhost:8000
     description: Dev local (FastAPI)
 tags:
+  - name: Authentication
+  - name: Restaurants
   - name: Orders
   - name: Payments
   - name: Users
   - name: Couriers
 
 paths:
+  /v1/restaurants:
+    get:
+      tags: [Restaurants]
+      summary: Rechercher des restaurants par nom
+      description: La recherche est publique et utilise une requete SQLAlchemy parametree.
+      parameters:
+        - in: query
+          name: q
+          required: true
+          description: Texte a chercher dans le nom du restaurant
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 100
+      responses:
+        '200':
+          description: Restaurants dont le nom contient la recherche
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/RestaurantSearchResult'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimitExceeded'
+
+  /v1/auth/login:
+    post:
+      tags: [Authentication]
+      summary: Se connecter et obtenir un jeton d'acces
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Jeton JWT signe, valable au plus 15 minutes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccessToken'
+        '401':
+          description: E-mail ou mot de passe invalide
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '429':
+          description: Compte temporairement bloque apres cinq echecs consecutifs
+          headers:
+            Retry-After:
+              description: Nombre de secondes avant la fin du blocage
+              schema:
+                type: integer
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
   /v1/orders:
     get:
       tags: [Orders]
       summary: Lister les commandes
       description: |
-        Retourne les commandes les plus recentes avec une pagination par curseur.
+        Retourne uniquement les commandes du client authentifie, les plus recentes,
+        avec une pagination par curseur.
         Une limite superieure a 100 est refusee avec une reponse 422.
       parameters:
         - in: query
@@ -59,6 +127,7 @@ paths:
     get:
       tags: [Orders]
       summary: Consulter une commande
+      description: Retourne la commande seulement si elle appartient au client authentifie.
       parameters:
         - in: path
           name: orderId
@@ -82,12 +151,268 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
+  /v1/admin/orders:
+    get:
+      tags: [Orders]
+      summary: Lister toutes les commandes (administrateur)
+      description: Retourne les commandes de tous les clients. Cette route est reservee au role admin.
+      parameters:
+        - in: query
+          name: limit
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - in: query
+          name: cursor
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Liste paginee de toutes les commandes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /v1/admin/partner-accesses:
+    post:
+      tags: [Authentication]
+      summary: Emettre un jeton partenaire limite a un restaurant
+      description: Reserve a l'administrateur. Le jeton est en lecture seule et peut etre revoque individuellement.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePartnerAccessRequest'
+      responses:
+        '201':
+          description: Acces partenaire cree et jeton emis
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerAccessToken'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /v1/admin/partner-accesses/{accessId}:
+    delete:
+      tags: [Authentication]
+      summary: Revoquer un acces partenaire
+      parameters:
+        - in: path
+          name: accessId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Acces partenaire revoque
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /v1/partner/restaurants/{restaurantId}/orders:
+    get:
+      tags: [Orders]
+      summary: Lister les commandes d'un restaurant partenaire
+      description: Requiert un jeton partenaire orders:read limite au restaurant du chemin.
+      parameters:
+        - in: path
+          name: restaurantId
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - in: query
+          name: limit
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+        - in: query
+          name: cursor
+          required: false
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Commandes du seul restaurant autorise
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /v1/consents/partner-accesses/{accessId}:
+    get:
+      tags: [Authentication]
+      summary: Afficher l'ecran d'autorisation partenaire
+      description: Ecran HTML presente au client authentifie avant son accord.
+      parameters:
+        - in: path
+          name: accessId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Ecran Refuser ou Autoriser
+          content:
+            text/html:
+              schema:
+                type: string
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    delete:
+      tags: [Authentication]
+      summary: Revoquer son consentement partenaire
+      parameters:
+        - in: path
+          name: accessId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Consentement revoque
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /v1/consents/partner-accesses/{accessId}/authorize:
+    post:
+      tags: [Authentication]
+      summary: Autoriser un partenaire a lire ses commandes
+      parameters:
+        - in: path
+          name: accessId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '201':
+          description: Jeton partenaire limite au client consentant
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PartnerConsentToken'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /v1/consents/partner-accesses/{accessId}/refuse:
+    post:
+      tags: [Authentication]
+      summary: Refuser l'acces partenaire
+      parameters:
+        - in: path
+          name: accessId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Aucun consentement cree
+
+  /v1/partner/users/{userId}/orders:
+    get:
+      tags: [Orders]
+      summary: Lister les commandes d'un client consentant
+      description: Requiert un jeton partenaire user-orders:read limite a ce client.
+      parameters:
+        - in: path
+          name: userId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Commandes du seul client ayant donne son accord
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /v1/orders/{orderId}/delivery:
+    patch:
+      tags: [Orders]
+      summary: Marquer une commande comme livree
+      description: Reserve au livreur auquel la commande est attribuee.
+      parameters:
+        - in: path
+          name: orderId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Commande marquee comme livree
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          description: Commande non payable ou deja livree
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+
   /v1/restaurants/{restaurantId}/orders:
     post:
       tags: [Orders]
       summary: Creer une commande dans un restaurant
       description: |
-        Les prix et le montant total sont calcules par le serveur a partir des
+        La commande est rattachee au client authentifie : `userId` est conserve
+        dans le corps pour compatibilite mais sa valeur est ignoree. Les prix et le montant total sont calcules par le serveur a partir des
         articles en base. Le champ facultatif promoCode applique la remise
         correspondante au montant total. Son absence conserve exactement le
         comportement historique de la version 1.
@@ -135,7 +460,8 @@ paths:
       tags: [Payments]
       summary: Payer une commande
       description: |
-        Enregistre un paiement pour une commande non annulee.
+        Enregistre un paiement pour une commande non annulee appartenant au client
+        authentifie.
         Le client fournit une cle d'idempotence unique pour chaque paiement.
         Rejouer la meme requete avec la meme cle renvoie exactement la meme
         reponse sans creer un second paiement. Une cle differente est traitee
@@ -193,7 +519,7 @@ paths:
     get:
       tags: [Users]
       summary: Consulter le profil d'un utilisateur
-      description: Retourne seulement les champs utiles a l'application (pas de donnees sensibles).
+      description: Retourne seulement le propre profil du client authentifie et sans donnees sensibles.
       parameters:
         - in: path
           name: userId
@@ -281,6 +607,18 @@ paths:
 
 components:
   responses:
+    Unauthorized:
+      description: Jeton Bearer absent, invalide ou expire
+      content:
+        application/problem+json:
+          schema:
+                $ref: '#/components/schemas/Problem'
+    Forbidden:
+      description: Role insuffisant ou ressource non attribuee
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
     ValidationError:
       description: Parametres ou corps de requete invalides
       content:
@@ -325,6 +663,74 @@ components:
             $ref: '#/components/schemas/Problem'
 
   schemas:
+    RestaurantSearchResult:
+      type: object
+      required: [id, name, isOpen]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        isOpen:
+          type: boolean
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+    AccessToken:
+      type: object
+      required: [accessToken, tokenType, expiresIn]
+      properties:
+        accessToken:
+          type: string
+          description: "JWT signe a presenter dans Authorization: Bearer"
+        tokenType:
+          type: string
+          enum: [Bearer]
+        expiresIn:
+          type: integer
+          maximum: 900
+    CreatePartnerAccessRequest:
+      type: object
+      additionalProperties: false
+      required: [name, restaurantId]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        restaurantId:
+          type: string
+          format: uuid
+    PartnerAccessToken:
+      allOf:
+        - $ref: '#/components/schemas/AccessToken'
+        - type: object
+          required: [partnerAccessId, restaurantId]
+          properties:
+            partnerAccessId:
+              type: string
+              format: uuid
+            restaurantId:
+              type: string
+              format: uuid
+    PartnerConsentToken:
+      allOf:
+        - $ref: '#/components/schemas/AccessToken'
+        - type: object
+          required: [consentId]
+          properties:
+            consentId:
+              type: string
+              format: uuid
     Problem:
       type: object
       required: [title, status, detail]
@@ -387,7 +793,7 @@ components:
           format: uuid
         status:
           type: string
-          enum: [pending_payment, paid, cancelled]
+          enum: [pending_payment, paid, delivered, cancelled]
         totalAmountCents:
           type: integer
           minimum: 0
@@ -432,6 +838,7 @@ components:
 
     CreateOrderRequest:
       type: object
+      additionalProperties: false
       required: [userId, items]
       properties:
         userId:
@@ -442,6 +849,7 @@ components:
           minItems: 1
           items:
             type: object
+            additionalProperties: false
             required: [menuItemId, quantity]
             properties:
               menuItemId:
@@ -450,6 +858,11 @@ components:
               quantity:
                 type: integer
                 minimum: 1
+                maximum: 100
+              unitPriceCents:
+                type: integer
+                minimum: 0
+                description: Prix historique ignore ; le serveur utilise le prix de la carte.
         promoCode:
           type: string
           nullable: true
@@ -460,6 +873,7 @@ components:
 
     CreatePaymentRequest:
       type: object
+      additionalProperties: false
       required: [method, cardToken]
       properties:
         method:
@@ -515,6 +929,7 @@ components:
 
     UpdateCourierLocationRequest:
       type: object
+      additionalProperties: false
       required: [latitude, longitude]
       properties:
         latitude:

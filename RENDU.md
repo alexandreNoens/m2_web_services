@@ -18,6 +18,7 @@ Prérequis : Python 3.11 et Docker Compose.
 Depuis la racine du dépôt :
 
 ```bash
+set -a; source .env; set +a
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 docker compose up -d --wait postgres
@@ -33,8 +34,7 @@ interactive sur <http://localhost:8000/docs>.
 Dans un autre terminal, depuis la racine du dépôt :
 
 ```bash
-DATABASE_URL=postgresql+psycopg://miamzy:miamzy@localhost:5432/miamzy \
-  .venv/bin/python -m pytest -v --disable-warnings tests/test_integration.py
+.venv/bin/python -m pytest -v --disable-warnings tests/test_integration.py
 ```
 
 Les preuves et commandes de vérification par étape sont dans le dossier

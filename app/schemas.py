@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 class ApiModel(BaseModel):
-    model_config = ConfigDict(populate_by_name=True, from_attributes=True)
+    model_config = ConfigDict(populate_by_name=True, from_attributes=True, extra="forbid")
 
 
 class Problem(ApiModel):
@@ -14,6 +14,12 @@ class Problem(ApiModel):
     status: int
     detail: str
     instance: str | None = None
+
+
+class RestaurantSearchResult(ApiModel):
+    id: uuid.UUID
+    name: str
+    is_open: bool = Field(alias="isOpen")
 
 
 class OrderItem(ApiModel):
@@ -45,12 +51,14 @@ class OrderListResponse(ApiModel):
 
 class CreateOrderItem(ApiModel):
     menu_item_id: uuid.UUID = Field(alias="menuItemId")
-    quantity: int = Field(ge=1)
+    quantity: int = Field(ge=1, le=100)
+    # Kept solely to ignore legacy client-side prices; the server reads its own price.
+    unit_price_cents: int | None = Field(default=None, alias="unitPriceCents", ge=0)
 
 
 class CreateOrderRequest(ApiModel):
     user_id: uuid.UUID = Field(alias="userId")
-    items: list[CreateOrderItem] = Field(min_length=1)
+    items: list[CreateOrderItem] = Field(min_length=1, max_length=100)
     promo_code: str | None = Field(default=None, alias="promoCode", min_length=1, max_length=64)
 
 
@@ -73,6 +81,51 @@ class UserProfile(ApiModel):
     id: uuid.UUID
     first_name: str = Field(alias="firstName")
     last_name: str = Field(alias="lastName")
+    created_at: datetime = Field(alias="createdAt")
+
+
+class RegisterRequest(ApiModel):
+    first_name: str = Field(alias="firstName", min_length=1, max_length=100)
+    last_name: str = Field(alias="lastName", min_length=1, max_length=100)
+    email: str = Field(min_length=3, max_length=255)
+    phone: str = Field(min_length=1, max_length=30)
+    password: str = Field(min_length=8, max_length=128)
+    # Accepted only so a malicious role sent by a client can be demonstrably ignored.
+    role: str | None = None
+
+
+class LoginRequest(ApiModel):
+    email: str = Field(min_length=3, max_length=255)
+    password: str = Field(min_length=1, max_length=128)
+
+
+class AccessToken(ApiModel):
+    access_token: str = Field(alias="accessToken")
+    token_type: str = Field(alias="tokenType")
+    expires_in: int = Field(alias="expiresIn")
+
+
+class CreatePartnerAccessRequest(ApiModel):
+    name: str = Field(min_length=1, max_length=150)
+    restaurant_id: uuid.UUID = Field(alias="restaurantId")
+
+
+class PartnerAccessToken(AccessToken):
+    partner_access_id: uuid.UUID = Field(alias="partnerAccessId")
+    restaurant_id: uuid.UUID = Field(alias="restaurantId")
+
+
+class PartnerConsentToken(AccessToken):
+    consent_id: uuid.UUID = Field(alias="consentId")
+
+
+class RegisteredUser(ApiModel):
+    id: uuid.UUID
+    first_name: str = Field(alias="firstName")
+    last_name: str = Field(alias="lastName")
+    email: str
+    phone: str
+    role: str
     created_at: datetime = Field(alias="createdAt")
 
 

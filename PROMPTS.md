@@ -236,3 +236,248 @@
 - Réutiliser uniquement la limite globale par adresse IP aurait ralenti ensemble deux livreurs derrière la même adresse. Un compteur dédié utilise donc `courierId`.
 - Conserver toutes les positions aurait ajouté une table d'historique inutile au résultat attendu. La clé primaire `courier_id` garantit une seule position courante.
 - Une preuve dépendant d'un compteur déjà utilisé aurait été difficile à rejouer. Le Makefile lance sa propre instance Uvicorn pour repartir avec des compteurs vides.
+
+## Bloc 2 — Étape 2 : Connexion et JWT
+
+**Ce qu'on a demandé à l'IA :**
+> Implémente l'étape 2 du bloc 2 : connexion e-mail/mot de passe, vérification
+> bcrypt, JWT signé de 15 minutes maximum, erreurs 401 uniformes, protection de
+> toutes les routes du TP 1 et preuves rejouables.
+
+**Ce qu'elle a réalisé :**
+
+- Elle a ajouté la route de connexion et vérifie les hachages bcrypt stockés en
+  base.
+- Elle émet un JWT HS256 de 15 minutes contenant seulement `sub`, `role`, `iat`
+  et `exp`, sans donnée sensible.
+- Elle a appliqué une dépendance Bearer aux routes métier existantes et retourne
+  `401 application/problem+json` sans jeton ou avec un jeton expiré.
+- Elle a ajouté des tests d'intégration pour la connexion, les identifiants
+  incorrects uniformes, l'absence de jeton et l'expiration.
+- Elle a documenté la route et fourni les preuves rejouables demandées.
+
+**Corrections humaines éventuelles :**
+
+- Aucune à ce stade.
+
+## Bloc 2 — Étape 9 : Secrets hors du code
+
+**Ce qu'on a demandé à l'IA :**
+> Faire l'étape 9 du bloc 2 : déplacer la clé JWT et les identifiants de base
+> dans l'environnement, contrôler Git, produire une preuve rejouable et
+> documenter la rotation d'un éventuel secret historique.
+
+**Ce qu'elle a réalisé :**
+
+- Elle a supprimé la clé JWT et l'URL PostgreSQL codées en dur, puis rendu ces
+  variables obligatoires au démarrage.
+- Elle a ajouté `.env.example`, conservé `.env` dans `.gitignore` et configuré
+  Docker Compose avec les variables PostgreSQL.
+- Elle a généré une nouvelle clé locale de plus de 32 caractères aléatoires.
+- Elle a créé une preuve qui vérifie la configuration courante et audite les
+  commits sans afficher de valeur secrète.
+- Elle a relevé l'ancienne clé de développement dans l'historique et documenté
+  son retrait et sa rotation.
+
+**Corrections humaines éventuelles :**
+
+- Aucune à ce stade.
+
+## Bloc 2 — Étape 3 : Vérification cryptographique du JWT
+
+**Ce qu'on a demandé à l'IA :**
+> Faire l'étape 3 : vérifier systématiquement signature, algorithme et
+> expiration des JWT, refuser un rôle modifié, un jeton non signé et une autre
+> clé, puis produire les tests et preuves rejouables.
+
+**Ce qu'elle a réalisé :**
+
+- Elle a rendu explicites les validations de signature et d'expiration dans la
+  dépendance JWT, avec HS256 comme seul algorithme accepté.
+- Elle a ajouté un test d'intégration qui modifie le rôle sans recalculer la
+  signature, construit un jeton `alg: none` et signe un jeton avec une autre clé.
+- Elle a créé une commande de preuve par attaque, des captures sans valeur de
+  jeton ou de clé, et la commande globale `make check`.
+- Elle a complété le README et le journal de décisions avec le refus `401` et la
+  règle interdisant toute authentification sur un payload non vérifié.
+
+**Corrections humaines éventuelles :**
+
+- Aucune à ce stade.
+
+## Bloc 2 — Étape 4 : Autorisation par propriétaire
+
+**Ce qu'on a demandé à l'IA :**
+> Implémenter uniquement l'étape 4 du bloc 2 : restreindre les commandes et le
+> profil au propriétaire identifié par le JWT vérifié, refuser les ressources
+> tierces, créer les tests et preuves rejouables, puis documenter les choix.
+
+**Ce qu'elle a réalisé :**
+
+- Elle a filtré les listes et recherches de commandes avec le `sub` validé du JWT.
+- Elle a refusé en `404` la lecture, le paiement et le profil d'un autre client,
+  sans modification de la commande visée.
+- Elle a conservé `userId` pour la compatibilité du contrat TP 1 tout en ignorant
+  sa valeur à la création au profit de l'identité authentifiée.
+- Elle a ajouté des tests d'intégration et une preuve Make comparant deux comptes,
+  sans afficher de jeton ou de mot de passe.
+
+**Corrections humaines éventuelles :**
+
+- Aucune à ce stade.
+
+## Bloc 2 — Étape 5 : Autorisation par rôle
+
+**Ce qu'on a demandé à l'IA :**
+> Faire l'étape 5 du bloc 2 : centraliser l'autorisation par rôle, ajouter une
+> liste complète des commandes réservée à l'admin, permettre au seul livreur
+> affecté de livrer une commande, puis produire tests, preuves et documentation.
+
+**Ce qu'elle a réalisé :**
+
+- Elle a ajouté une dépendance `require_roles` réutilisable, qui refuse les
+  rôles non autorisés par `403` après la vérification JWT existante.
+- Elle a créé `GET /v1/admin/orders`, accessible à l'admin, refusé au client et
+  protégé par `401` sans jeton.
+- Elle a ajouté une affectation nullable de livreur aux commandes et la route
+  `PATCH /v1/orders/{orderId}/delivery`, limitée au livreur affecté.
+- Elle a ajouté les tests d'intégration, le contrat OpenAPI et une preuve
+  rejouable sans afficher de jeton ni de mot de passe.
+
+**Corrections humaines éventuelles :**
+
+- Aucune à ce stade.
+
+## Bloc 2 — Étape 6 : Protection contre le force brute
+
+**Ce qu'on a demandé à l'IA :**
+> Faire l'étape 6 du bloc 2 : bloquer un compte après cinq échecs de connexion,
+> refuser aussi le bon mot de passe pendant le blocage, journaliser sans le mot
+> de passe et fournir les tests, preuves et documentation.
+
+**Ce qu'elle a réalisé :**
+
+- Elle a ajouté un compteur d'échecs et une date de fin de blocage persistants
+  pour chaque compte.
+- Elle a conservé cinq réponses `401`, puis renvoie `429` et `Retry-After` aux
+  appels suivants, y compris avec le bon mot de passe.
+- Elle a journalisé l'e-mail du compte et le résultat de la tentative sans
+  écrire le mot de passe fourni.
+- Elle a ajouté un test d'intégration, le contrat OpenAPI et une preuve
+  rejouable de six appels sans afficher de secret.
+
+**Corrections humaines éventuelles :**
+
+- Aucune à ce stade.
+
+## Bloc 2 — Étape 7 : Validation stricte des écritures
+
+**Ce qu'on a demandé à l'IA :**
+> Faire l'étape 7 du bloc 2 : appliquer une liste blanche aux écritures,
+> contrôler les valeurs, empêcher le client de choisir un statut, un rôle ou un
+> prix, puis produire les tests, preuves et documentation.
+
+**Ce qu'elle a réalisé :**
+
+- Elle a conservé le refus des propriétés inconnues dans les schémas Pydantic
+  et l'a rendu explicite dans le contrat OpenAPI.
+- Elle a borné les quantités et le nombre de lignes d'une commande.
+- Elle a vérifié qu'un statut non autorisé est refusé, qu'une quantité négative
+  retourne `422` et qu'un prix client ne remplace jamais le prix du menu.
+- Elle a ajouté une preuve Make rejouable, le test d'intégration, le journal de
+  décisions et la documentation de l'étape.
+
+**Corrections humaines éventuelles :**
+
+- Aucune à ce stade.
+
+## Bloc 2 — Étape 8 : Recherche sans injection SQL
+
+**Ce qu'on a demandé à l'IA :**
+> Faire l'étape 8 du bloc 2 : ajouter une recherche de restaurants par nom,
+> utiliser uniquement des requêtes paramétrées, vérifier l'injection SQL, puis
+> produire les tests, preuves et documentation.
+
+**Ce qu'elle a réalisé :**
+
+- Elle a ajouté `GET /v1/restaurants?q=` avec une recherche SQLAlchemy `ilike`
+  paramétrée et une réponse limitée aux champs publics du restaurant.
+- Elle a rendu le seed démonstratif avec quatre pizzerias trouvées par `q=piz`.
+- Elle a ajouté un test d'intégration qui vérifie la recherche normale et que
+  `q=' OR '1'='1` retourne une liste vide.
+- Elle a créé une preuve Make rejouable qui affiche les deux résultats et la
+  ligne de code SQLAlchemy, puis a documenté la décision et la route.
+- Elle a recherché les constructions SQL dans le projet : seules les migrations
+  statiques emploient du SQL brut, sans entrée HTTP concaténée.
+
+**Corrections humaines éventuelles :**
+
+- Aucune à ce stade.
+
+## Bloc 2 — Étape 10 : Jeton partenaire limité
+
+**Ce qu'on a demandé à l'IA :**
+> Faire l'étape 10 du bloc 2 : émettre un jeton partenaire en lecture seule,
+> limité aux commandes d'un restaurant, révocable indépendamment, puis ajouter
+> les tests, preuves rejouables et la documentation.
+
+**Ce qu'elle a réalisé :**
+
+- Elle a ajouté un accès partenaire persisté et une émission de JWT réservée à
+  l'administrateur, avec le scope `orders:read` et un restaurant unique.
+- Elle a ajouté une route de lecture dédiée qui vérifie le scope, le restaurant
+  et l'absence de révocation avant de lire les commandes.
+- Elle a ajouté une révocation unitaire et un test couvrant lecture autorisée,
+  refus d'écriture, refus inter-restaurant et refus après révocation.
+- Elle a créé les preuves et documenté la décision de sécurité.
+
+**Corrections humaines éventuelles :**
+
+- Aucune à ce stade.
+
+## Bloc 2 — Étape 11 : Tests de sécurité
+
+**Ce qu'on a demandé à l'IA :**
+
+> Faire l'étape 11 du bloc 2 : ajouter au moins six tests qui rejouent les
+> attaques imposées, vérifient les refus et les effets en base, puis fournir une
+> commande unique, une preuve rejouable et la documentation associée.
+
+**Ce qu'elle a réalisé :**
+
+- Elle a créé six tests dédiés aux JWT invalides, à l'accès à une commande
+  tierce, à l'accès administrateur, au force brute, à l'injection SQL et à
+  l'élévation de rôle.
+- Elle a vérifié les comptes de ressources avant et après les attaques et le
+  statut inchangé de la commande tierce.
+- Elle a ajouté `make test` à la racine pour démarrer PostgreSQL, rejouer le
+  seed et lancer tous les tests du TP 1 et du bloc 2.
+- Elle a créé une preuve dont la sortie est capturable sans afficher de jeton ou
+  de secret, et a documenté les comptes de démonstration.
+
+**Corrections humaines éventuelles :**
+
+- Aucune à ce stade.
+
+## Bloc 2 — Étape 12 : Écran d'autorisation partenaire
+
+**Ce qu'on a demandé à l'IA :**
+
+> Faire l'étape 12 bonus du bloc 2 : afficher l'accord explicite du client pour
+> une application partenaire, émettre un jeton limité à ses seules commandes,
+> permettre la révocation immédiate, puis ajouter test, preuve et documentation.
+
+**Ce qu'elle a réalisé :**
+
+- Elle a ajouté un écran HTML avec les actions Refuser et Autoriser, servi à un
+  client déjà authentifié.
+- Elle a persisté le consentement séparément de l'accès partenaire et émet un
+  JWT au scope `user-orders:read`, limité à un seul identifiant client.
+- Elle a ajouté une route partenaire de lecture qui refuse tout autre client et
+  une révocation contrôlée par le propriétaire du consentement.
+- Elle a ajouté un test du parcours complet, de la page à la révocation, ainsi
+  que les commandes de preuve et la documentation.
+
+**Corrections humaines éventuelles :**
+
+- Aucune à ce stade.
